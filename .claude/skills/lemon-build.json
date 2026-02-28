@@ -1,0 +1,7 @@
+{
+  "name": "lemon-build",
+  "description": "构建和打包应用",
+  "command": "npm",
+  "args": ["run", "lemon:build"],
+  "cwd": "${workspaceFolder}"
+}

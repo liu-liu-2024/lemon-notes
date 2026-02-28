@@ -1,0 +1,7 @@
+{
+  "name": "lemon-commit",
+  "description": "创建符合规范的 Git 提交",
+  "command": "npm",
+  "args": ["run", "lemon:commit"],
+  "cwd": "${workspaceFolder}"
+}

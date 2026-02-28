@@ -1,0 +1,7 @@
+{
+  "name": "lemon-test",
+  "description": "运行测试并生成报告",
+  "command": "npm",
+  "args": ["run", "lemon:test"],
+  "cwd": "${workspaceFolder}"
+}

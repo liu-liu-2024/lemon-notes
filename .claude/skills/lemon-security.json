@@ -1,0 +1,7 @@
+{
+  "name": "lemon-security",
+  "description": "安全审计和加固",
+  "command": "npm",
+  "args": ["run", "lemon:security"],
+  "cwd": "${workspaceFolder}"
+}

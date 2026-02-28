@@ -1,0 +1,7 @@
+{
+  "name": "lemon-review",
+  "description": "自动代码审查和质量检查",
+  "command": "npm",
+  "args": ["run", "lemon:review"],
+  "cwd": "${workspaceFolder}"
+}

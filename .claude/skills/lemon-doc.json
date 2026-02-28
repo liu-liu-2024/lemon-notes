@@ -1,0 +1,7 @@
+{
+  "name": "lemon-doc",
+  "description": "自动生成和更新文档",
+  "command": "npm",
+  "args": ["run", "lemon:doc"],
+  "cwd": "${workspaceFolder}"
+}
