@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+    }
+    body {
+      cursor: crosshair;
+      user-select: none;
+      font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    }
+
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: block;
+    }
+
+    /* Size tooltip that follows cursor */
+    #size-tip {
+      position: absolute;
+      display: none;
+      background: rgba(22, 19, 17, 0.82);
+      color: #fff;
+      font-size: 11px;
+      font-family: 'Menlo', 'Consolas', 'SF Mono', monospace;
+      padding: 3px 9px;
+      border-radius: 5px;
+      pointer-events: none;
+      z-index: 20;
+      white-space: nowrap;
+      letter-spacing: 0.03em;
+    }
+
+    /* Initial hint text */
+    #hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+    #hint .hint-main {
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 16px;
+      font-weight: 500;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.7);
+      display: block;
+    }
+    #hint .hint-sub {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 12px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+      display: block;
+      margin-top: 6px;
+    }
+
+    /* Action toolbar shown after selection */
+    #toolbar {
+      position: absolute;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(22, 19, 17, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.08);
+      z-index: 30;
+    }
+
+    #dim-label {
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 11px;
+      font-family: 'Menlo', 'Consolas', monospace;
+      padding: 0 6px 0 2px;
+      letter-spacing: 0.03em;
+      border-right: 1px solid rgba(255,255,255,0.12);
+      margin-right: 2px;
+    }
+
+    .tb-btn {
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background 0.12s, transform 0.08s;
+      line-height: 1;
+    }
+    .tb-btn:active { transform: scale(0.92); }
+
+    .tb-btn.cancel {
+      background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.75);
+    }
+    .tb-btn.cancel:hover {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+    }
+
+    .tb-btn.confirm {
+      background: #22c55e;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(34,197,94,0.4);
+    }
+    .tb-btn.confirm:hover {
+      background: #16a34a;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="size-tip"></div>
+
+<div id="hint">
+  <span class="hint-main">拖动鼠标选择截图区域</span>
+  <span class="hint-sub">按 Esc 取消</span>
+</div>
+
+<div id="toolbar">
+  <span id="dim-label"></span>
+  <button class="tb-btn cancel" id="btn-cancel" title="取消 (Esc)">✕</button>
+  <button class="tb-btn confirm" id="btn-confirm" title="确认 (Enter)">✓</button>
+</div>
+
+<script>
+  const canvas   = document.getElementById('canvas');
+  const ctx      = canvas.getContext('2d');
+  const toolbar  = document.getElementById('toolbar');
+  const sizeTip  = document.getElementById('size-tip');
+  const dimLabel = document.getElementById('dim-label');
+  const hint     = document.getElementById('hint');
+  const btnConfirm = document.getElementById('btn-confirm');
+  const btnCancel  = document.getElementById('btn-cancel');
+
+  let screenshotImg = null;
+
+  // W/H  — actual CSS pixel dimensions of the overlay window
+  // DPR  — device pixel ratio used to make the canvas backing store crisp
+  // SX/SY — image pixels per CSS pixel (computed from actual image size vs window size)
+  //          These are the only values used when cropping, derived after image loads.
+  let W = 0, H = 0, DPR = 1, SX = 1, SY = 1;
+
+  // Selection state – coordinates are always in CSS pixels
+  let sel = null;
+  let dragging = false;
+
+  // ── Canvas init ──────────────────────────────────────────────
+  // Called once before the image arrives so the overlay is sized correctly.
+  function initCanvas() {
+    DPR = window.devicePixelRatio || 1;
+    W   = window.innerWidth;
+    H   = window.innerHeight;
+
+    // Backing store at physical resolution → crisp on HiDPI
+    canvas.width  = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width  = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.scale(DPR, DPR);   // all draw calls now use CSS pixel coordinates
+
+    document.body.style.width  = W + 'px';
+    document.body.style.height = H + 'px';
+  }
+
+  // ── Compute crop scale factors from the actual image ─────────
+  // Called after screenshotImg has loaded.
+  // SX/SY map CSS pixel → image pixel for the crop step.
+  function computeCropScale() {
+    SX = screenshotImg.naturalWidth  / W;
+    SY = screenshotImg.naturalHeight / H;
+  }
+
+  // ── Normalised rect from sel (CSS pixels) ────────────────────
+  function getRect() {
+    if (!sel) return null;
+    const x = Math.min(sel.x1, sel.x2);
+    const y = Math.min(sel.y1, sel.y2);
+    const w = Math.abs(sel.x2 - sel.x1);
+    const h = Math.abs(sel.y2 - sel.y1);
+    return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+  }
+
+  // ── Render ───────────────────────────────────────────────────
+  const HANDLE_SIZE = 5;
+  const HANDLE_POSITIONS = (x, y, w, h) => [
+    [x,       y],       [x + w/2, y],       [x + w, y],
+    [x,       y + h/2],                     [x + w, y + h/2],
+    [x,       y + h],   [x + w/2, y + h],   [x + w, y + h],
+  ];
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. Full screenshot — drawn at CSS size; DPR scale makes it pixel-perfect
+    if (screenshotImg) ctx.drawImage(screenshotImg, 0, 0, W, H);
+
+    // 2. Dark overlay
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.fillRect(0, 0, W, H);
+
+    const rect = getRect();
+    if (rect && rect.w > 0 && rect.h > 0) {
+      const { x, y, w, h } = rect;
+
+      // 3. Reveal original screenshot inside selection
+      if (screenshotImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.drawImage(screenshotImg, 0, 0, W, H);
+        ctx.restore();
+      }
+
+      // 4. Selection border
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur  = 4;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth   = 1.5;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.restore();
+
+      // 5. Corner & edge handles
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur  = 3;
+      ctx.fillStyle   = '#ffffff';
+      for (const [hx, hy] of HANDLE_POSITIONS(x, y, w, h)) {
+        ctx.fillRect(hx - HANDLE_SIZE / 2, hy - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE);
+      }
+      ctx.restore();
+    }
+
+    updateToolbar(rect);
+  }
+
+  // ── Toolbar positioning ──────────────────────────────────────
+  function updateToolbar(rect) {
+    if (!rect || rect.w < 5 || rect.h < 5 || dragging) {
+      toolbar.style.display = 'none';
+      return;
+    }
+    const { x, y, w, h } = rect;
+    const TOOLBAR_H = 46;
+    const TOOLBAR_W = toolbar.offsetWidth || 140;
+
+    // Show physical pixel dimensions derived from actual image scale
+    dimLabel.textContent = `${Math.round(rect.w * SX)} × ${Math.round(rect.h * SY)}`;
+
+    let tx = x + w - TOOLBAR_W;
+    let ty = y + h + 10;
+    if (ty + TOOLBAR_H > H - 4) ty = y - TOOLBAR_H - 10;
+    if (ty < 4) ty = y + h - TOOLBAR_H - 6;
+    if (tx < 4) tx = x;
+    if (tx + TOOLBAR_W > W - 4) tx = W - TOOLBAR_W - 4;
+
+    toolbar.style.left    = tx + 'px';
+    toolbar.style.top     = ty + 'px';
+    toolbar.style.display = 'flex';
+  }
+
+  // ── Mouse events ─────────────────────────────────────────────
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    sel = { x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY };
+    hint.style.display    = 'none';
+    toolbar.style.display = 'none';
+    render();
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    sel.x2 = e.clientX;
+    sel.y2 = e.clientY;
+    render();
+
+    const w = Math.abs(sel.x2 - sel.x1);
+    const h = Math.abs(sel.y2 - sel.y1);
+    if (w > 4 && h > 4) {
+      sizeTip.textContent   = `${Math.round(w * SX)} × ${Math.round(h * SY)}`;
+      sizeTip.style.display = 'block';
+      let tx = e.clientX + 14;
+      let ty = e.clientY + 14;
+      if (tx + 90 > W) tx = e.clientX - 90;
+      if (ty + 22 > H) ty = e.clientY - 26;
+      sizeTip.style.left = tx + 'px';
+      sizeTip.style.top  = ty + 'px';
+    }
+  });
+
+  canvas.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    sizeTip.style.display = 'none';
+    const rect = getRect();
+    if (!rect || rect.w < 5 || rect.h < 5) {
+      sel = null;
+      hint.style.display = 'block';
+    }
+    render();
+  });
+
+  // ── Keyboard ─────────────────────────────────────────────────
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      cancelCapture();
+    } else if (e.key === 'Enter') {
+      const rect = getRect();
+      if (rect && rect.w > 4 && rect.h > 4) confirmCapture();
+    }
+  });
+
+  // ── Confirm / Cancel ─────────────────────────────────────────
+  function confirmCapture() {
+    const rect = getRect();
+    if (!rect || rect.w < 1 || rect.h < 1 || !screenshotImg) return;
+
+    // Convert CSS pixel selection to image pixel coordinates using the
+    // actual scale factors derived from the real image dimensions.
+    const sx = Math.round(rect.x * SX);
+    const sy = Math.round(rect.y * SY);
+    const sw = Math.round(rect.w * SX);
+    const sh = Math.round(rect.h * SY);
+
+    const crop = document.createElement('canvas');
+    crop.width  = sw;
+    crop.height = sh;
+    crop.getContext('2d').drawImage(screenshotImg, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    window.overlayAPI.sendResult({ success: true, dataUrl: crop.toDataURL('image/png') });
+  }
+
+  function cancelCapture() {
+    window.overlayAPI.sendResult({ success: false, canceled: true });
+  }
+
+  btnConfirm.addEventListener('click', confirmCapture);
+  btnCancel.addEventListener('click',  cancelCapture);
+
+  // ── Data from main process ────────────────────────────────────
+  window.overlayAPI.onScreenshotData(({ dataUrl }) => {
+    // Initialise from actual window dimensions — not from values passed by main,
+    // which may differ due to fullscreen/menu-bar adjustments on some platforms.
+    initCanvas();
+
+    screenshotImg = new Image();
+    screenshotImg.onload = () => {
+      // Derive SX/SY from the real image size so the crop is always accurate,
+      // regardless of what desktopCapturer actually returned.
+      computeCropScale();
+      render();
+    };
+    screenshotImg.src = dataUrl;
+  });
+</script>
+
+</body>
+</html>

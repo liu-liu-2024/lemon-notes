@@ -1,88 +1,61 @@
+/* ============================================
+   App — Main Layout Shell
+   ============================================ */
+
 .app {
-  width: 100%;
-  height: 100vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--surface-primary);
 }
 
+/* — App Header — */
 .app-header {
-  padding: 40px 20px;
-  text-align: center;
-  color: white;
+  height: 48px;
+  background-color: var(--surface-primary);
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 20px;
+  gap: 12px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
 }
 
-.app-header h1 {
-  font-size: 3rem;
-  margin-bottom: 10px;
-  font-weight: 700;
+.btn-model-manager {
+  padding: 6px 14px;
+  background-color: var(--surface-secondary);
+  color: var(--ink-600);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--duration-normal) var(--ease-out);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: -0.01em;
 }
 
-.subtitle {
-  font-size: 1.2rem;
-  opacity: 0.9;
-  margin-bottom: 5px;
+.btn-model-manager:hover {
+  background-color: var(--surface-tertiary);
+  border-color: var(--border-strong);
+  color: var(--ink-800);
+  box-shadow: var(--shadow-xs);
 }
 
-.version {
-  font-size: 0.9rem;
-  opacity: 0.7;
-}
-
-.app-main {
+/* — Content Area — */
+.app-content {
   flex: 1;
-  padding: 20px;
-  overflow-y: auto;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
 }
 
-.welcome-card {
-  max-width: 900px;
-  margin: 0 auto;
-  background: white;
-  border-radius: 16px;
-  padding: 40px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
-}
-
-.welcome-card h2 {
-  font-size: 2rem;
-  color: #333;
-  margin-bottom: 10px;
-}
-
-.welcome-card > p {
-  color: #666;
-  font-size: 1.1rem;
-  margin-bottom: 40px;
-}
-
-.features {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 20px;
-}
-
-.feature-item {
-  padding: 24px;
-  background: #f8f9fa;
-  border-radius: 12px;
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-}
-
-.feature-item:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.feature-item h3 {
-  font-size: 1.3rem;
-  color: #667eea;
-  margin-bottom: 8px;
-}
-
-.feature-item p {
-  color: #666;
-  line-height: 1.6;
+* {
+  box-sizing: border-box;
 }

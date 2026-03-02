@@ -1,0 +1,249 @@
+import React, { useState, useEffect } from 'react';
+import './Sidebar.css';
+
+function Sidebar({
+  themes,
+  selectedTheme,
+  onThemeSelect,
+  onThemeCreate,
+  onThemeUpdate,
+  onThemeDelete,
+  notes,
+  selectedNote,
+  onNoteSelect,
+  onNoteCreate,
+  onNoteDelete,
+}) {
+  const [isCreating, setIsCreating] = useState(false);
+  const [newThemeName, setNewThemeName] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editingName, setEditingName] = useState('');
+  const [expandedThemeId, setExpandedThemeId] = useState(null);
+
+  // 当选中主题变化时，自动展开对应主题
+  useEffect(() => {
+    if (selectedTheme) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setExpandedThemeId(selectedTheme.id);
+    }
+  }, [selectedTheme?.id]);
+
+  const handleCreate = async () => {
+    if (newThemeName.trim()) {
+      await onThemeCreate(newThemeName.trim());
+      setNewThemeName('');
+      setIsCreating(false);
+    }
+  };
+
+  const handleUpdate = async (id) => {
+    if (editingName.trim()) {
+      await onThemeUpdate(id, editingName.trim());
+      setEditingId(null);
+      setEditingName('');
+    }
+  };
+
+  const startEdit = (theme) => {
+    setEditingId(theme.id);
+    setEditingName(theme.name);
+  };
+
+  const handleToggleExpand = (theme) => {
+    if (expandedThemeId === theme.id) {
+      setExpandedThemeId(null);
+    } else {
+      setExpandedThemeId(theme.id);
+      onThemeSelect(theme);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diff = now - date;
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    if (days === 0) return '今天';
+    if (days === 1) return '昨天';
+    if (days < 7) return `${days}天前`;
+    return date.toLocaleDateString('zh-CN');
+  };
+
+  const isExpanded = (themeId) => expandedThemeId === themeId;
+
+  return (
+    <div className="sidebar">
+      <div className="sidebar-header">
+        <h2>🍋 柠檬</h2>
+      </div>
+
+      <div className="sidebar-actions">
+        <button className="btn-new" onClick={() => setIsCreating(true)}>
+          + 新建主题
+        </button>
+      </div>
+
+      {isCreating && (
+        <div className="theme-input-container">
+          <input
+            type="text"
+            className="theme-input"
+            placeholder="主题名称"
+            value={newThemeName}
+            onChange={(e) => setNewThemeName(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && handleCreate()}
+            autoFocus
+          />
+          <div className="theme-input-actions">
+            <button onClick={handleCreate}>✓</button>
+            <button
+              onClick={() => {
+                setIsCreating(false);
+                setNewThemeName('');
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="themes-list">
+        <div className="themes-section">
+          <h3>主题</h3>
+          {themes.map((theme) => (
+            <div key={theme.id} className="theme-group">
+              <div
+                className={`theme-item ${selectedTheme?.id === theme.id ? 'active' : ''}`}
+              >
+                {editingId === theme.id ? (
+                  <div className="theme-edit-container">
+                    <input
+                      type="text"
+                      className="theme-input"
+                      value={editingName}
+                      onChange={(e) => setEditingName(e.target.value)}
+                      onKeyPress={(e) =>
+                        e.key === 'Enter' && handleUpdate(theme.id)
+                      }
+                      autoFocus
+                    />
+                    <div className="theme-input-actions">
+                      <button onClick={() => handleUpdate(theme.id)}>✓</button>
+                      <button
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditingName('');
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      className="btn-expand"
+                      onClick={() => handleToggleExpand(theme)}
+                      title={isExpanded(theme.id) ? '收起' : '展开'}
+                    >
+                      {isExpanded(theme.id) ? '▼' : '▶'}
+                    </button>
+                    <div
+                      className="theme-content"
+                      onClick={() => handleToggleExpand(theme)}
+                    >
+                      <span className="theme-icon">📁</span>
+                      <span className="theme-name">{theme.name}</span>
+                    </div>
+                    <div className="theme-actions">
+                      <button
+                        className="btn-icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startEdit(theme);
+                        }}
+                        title="编辑"
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        className="btn-icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (
+                            window.confirm(`确定删除主题"${theme.name}"吗？`)
+                          ) {
+                            onThemeDelete(theme.id);
+                          }
+                        }}
+                        title="删除"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* 展开后显示笔记列表 */}
+              {isExpanded(theme.id) && selectedTheme?.id === theme.id && (
+                <div className="theme-notes">
+                  <div className="theme-notes-track">
+                    {notes.length === 0 ? (
+                      <div className="theme-notes-empty">暂无笔记</div>
+                    ) : (
+                      notes.map((note, index) => (
+                        <div
+                          key={note.id}
+                          className={`sidebar-note-item ${selectedNote?.id === note.id ? 'active' : ''}`}
+                          style={{ animationDelay: `${index * 40}ms` }}
+                          onClick={() => onNoteSelect(note)}
+                        >
+                          <span className="sidebar-note-dot" />
+                          <div className="sidebar-note-body">
+                            <div className="sidebar-note-header">
+                              <span className="sidebar-note-title">
+                                {note.title || '无标题'}
+                              </span>
+                              <button
+                                className="sidebar-note-delete"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (window.confirm('确定删除这篇笔记吗？')) {
+                                    onNoteDelete(note.id);
+                                  }
+                                }}
+                                title="删除笔记"
+                              >
+                                🗑️
+                              </button>
+                            </div>
+                            <div className="sidebar-note-meta">
+                              {formatDate(note.updated_at)}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                    <div className="theme-notes-footer">
+                      <button
+                        className="btn-new-note"
+                        onClick={onNoteCreate}
+                        title="新建笔记"
+                      >
+                        + 新建笔记
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default Sidebar;

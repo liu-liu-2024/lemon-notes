@@ -1,44 +1,423 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import Sidebar from './components/Sidebar';
+import NoteEditor from './components/NoteEditor';
+import AIPanel from './components/AIPanel';
+import AIModelManager from './components/AIModelManager';
+import AttachmentAnalyzeDialog from './components/AttachmentAnalyzeDialog';
+import ScreenshotDialog from './components/ScreenshotDialog';
+import {
+  themeService,
+  noteService,
+  attachmentService,
+} from './services/dataService';
 import './App.css';
 
 function App() {
-  const [version, setVersion] = useState('');
+  const [themes, setThemes] = useState([]);
+  const [selectedTheme, setSelectedTheme] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [selectedNote, setSelectedNote] = useState(null);
+  const [showAIPanel, setShowAIPanel] = useState(false);
+  const [selectedText, setSelectedText] = useState('');
+  const [aiRequestId, setAiRequestId] = useState(0);
+  const [showModelManager, setShowModelManager] = useState(false);
+  const [modelsVersion, setModelsVersion] = useState(0);
+  const [attachments, setAttachments] = useState([]);
+  const [showAnalyzeDialog, setShowAnalyzeDialog] = useState(false);
+  const [showScreenshotDialog, setShowScreenshotDialog] = useState(false);
+  const editorRef = useRef(null);
 
+  const loadAttachments = async (noteId) => {
+    const noteAttachments = await attachmentService.getByNoteId(noteId);
+    setAttachments(noteAttachments);
+  };
+
+  const loadThemes = async () => {
+    const allThemes = await themeService.getAll();
+    setThemes(allThemes);
+  };
+
+  const loadNotes = async (themeId) => {
+    const themeNotes = await noteService.getByThemeId(themeId);
+    setNotes(themeNotes);
+  };
+
+  // 加载主题
   useEffect(() => {
-    if (window.electronAPI) {
-      window.electronAPI.getVersion().then(setVersion);
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadThemes();
   }, []);
+
+  // 当选择主题时加载笔记
+  useEffect(() => {
+    if (selectedTheme) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      loadNotes(selectedTheme.id);
+    } else {
+      setNotes([]);
+
+      setSelectedNote(null);
+    }
+  }, [selectedTheme]);
+
+  // 当选择笔记时加载附件
+  useEffect(() => {
+    if (selectedNote) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      loadAttachments(selectedNote.id);
+    } else {
+      setAttachments([]);
+    }
+  }, [selectedNote?.id]);
+
+  const handleThemeCreate = async (name) => {
+    const newTheme = await themeService.create(name);
+    setThemes([newTheme, ...themes]);
+    setSelectedTheme(newTheme);
+  };
+
+  const handleThemeUpdate = async (id, name) => {
+    const updatedTheme = await themeService.update(id, name);
+    setThemes(themes.map((t) => (t.id === id ? updatedTheme : t)));
+    if (selectedTheme?.id === id) {
+      setSelectedTheme(updatedTheme);
+    }
+  };
+
+  const handleThemeDelete = async (id) => {
+    await themeService.delete(id);
+    setThemes(themes.filter((t) => t.id !== id));
+    if (selectedTheme?.id === id) {
+      setSelectedTheme(null);
+    }
+  };
+
+  const handleThemeSelect = (theme) => {
+    setSelectedTheme(theme);
+    setSelectedNote(null);
+  };
+
+  const handleNoteCreate = async () => {
+    if (selectedTheme) {
+      const newNote = await noteService.create(selectedTheme.id, '无标题', '');
+      setNotes([newNote, ...notes]);
+      setSelectedNote(newNote);
+    }
+  };
+
+  const handleNoteSelect = (note) => {
+    setSelectedNote(note);
+  };
+
+  const handleNoteUpdate = async (id, data) => {
+    const updatedNote = await noteService.update(id, data);
+    setNotes(notes.map((n) => (n.id === id ? updatedNote : n)));
+    if (selectedNote?.id === id) {
+      setSelectedNote(updatedNote);
+    }
+  };
+
+  const handleNoteDelete = async (id) => {
+    // 先清理附件文件和元数据
+    try {
+      await window.electronAPI.attachment.deleteByNoteId({ noteId: id });
+    } catch (e) {
+      // 静默处理，文件可能不存在
+    }
+    await attachmentService.deleteByNoteId(id);
+
+    await noteService.delete(id);
+    setNotes(notes.filter((n) => n.id !== id));
+    if (selectedNote?.id === id) {
+      setSelectedNote(null);
+    }
+  };
+
+  // AI 面板相关处理
+  const handleAIGenerate = (text) => {
+    setSelectedText(text);
+    setAiRequestId((prev) => prev + 1);
+    setShowAIPanel(true);
+  };
+
+  const handleInsertContent = (content) => {
+    if (editorRef.current) {
+      // 通过编辑器引用插入内容
+      editorRef.current.insertContent(content);
+    }
+  };
+
+  // 附件相关处理
+  const handleSaveAsAttachment = async ({
+    noteId,
+    fileName,
+    content,
+    isBase64,
+    fileType,
+    source,
+  }) => {
+    try {
+      const result = await window.electronAPI.attachment.saveFile({
+        noteId,
+        fileName,
+        content,
+        isBase64,
+      });
+
+      if (result.success) {
+        await attachmentService.create({
+          note_id: noteId,
+          file_name: fileName,
+          file_path: result.filePath,
+          file_type: fileType,
+          file_size: result.fileSize,
+          source: source || 'ai',
+        });
+        if (selectedNote?.id === noteId) {
+          await loadAttachments(noteId);
+        }
+      } else {
+        console.error('保存附件文件失败:', result.error);
+      }
+    } catch (error) {
+      console.error('保存附件失败:', error);
+    }
+  };
+
+  const handleAddAttachment = async () => {
+    if (!selectedNote) return;
+    try {
+      const result = await window.electronAPI.attachment.pickAndSave({
+        noteId: selectedNote.id,
+      });
+      if (!result.success) return;
+
+      for (const file of result.files) {
+        await attachmentService.create({
+          note_id: selectedNote.id,
+          file_name: file.fileName,
+          file_path: file.filePath,
+          file_type: file.fileType,
+          file_size: file.fileSize,
+          source: 'manual',
+        });
+      }
+      await loadAttachments(selectedNote.id);
+    } catch (error) {
+      console.error('添加附件失败:', error);
+    }
+  };
+
+  const handleAttachmentDelete = async (attachmentId, filePath) => {
+    try {
+      if (filePath) {
+        await window.electronAPI.attachment.deleteFile({ filePath });
+      }
+      await attachmentService.delete(attachmentId);
+      if (selectedNote) {
+        await loadAttachments(selectedNote.id);
+      }
+    } catch (error) {
+      console.error('删除附件失败:', error);
+    }
+  };
+
+  const handleAttachmentRename = async (attachmentId, newFileName) => {
+    try {
+      await attachmentService.update(attachmentId, { file_name: newFileName });
+      if (selectedNote) {
+        await loadAttachments(selectedNote.id);
+      }
+    } catch (error) {
+      console.error('重命名附件失败:', error);
+    }
+  };
+
+  const handleAttachmentPreview = async (attachment) => {
+    try {
+      const result = await window.electronAPI.attachment.openFile({
+        filePath: attachment.file_path,
+      });
+      if (!result.success) {
+        console.error('打开附件失败:', result.error);
+      }
+    } catch (error) {
+      console.error('预览附件失败:', error);
+    }
+  };
+
+  const handleAttachmentDownload = async (attachment) => {
+    try {
+      await window.electronAPI.attachment.saveToDownloads({
+        filePath: attachment.file_path,
+        defaultName: attachment.file_name,
+      });
+    } catch (error) {
+      console.error('下载附件失败:', error);
+    }
+  };
+
+  const handleAttachmentInsert = async (attachment) => {
+    if (!editorRef.current) return;
+    try {
+      const isImage =
+        attachment.file_type && attachment.file_type.startsWith('image');
+      if (isImage) {
+        // 直接使用 lemon:// URL，避免读取 base64 嵌入内容
+        const lemonUrl = `lemon://img/${encodeURIComponent(String(attachment.note_id))}/${encodeURIComponent(attachment.file_name)}`;
+        editorRef.current.insertImage(lemonUrl);
+      } else {
+        const result = await window.electronAPI.attachment.readFile({
+          filePath: attachment.file_path,
+          asBase64: false,
+        });
+        if (result.success) {
+          const escaped = result.content
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\n/g, '<br>');
+          editorRef.current.insertContent(`<p>${escaped}</p>`);
+        }
+      }
+    } catch (error) {
+      console.error('插入附件内容失败:', error);
+    }
+  };
+
+  // 截图相关处理
+  const handleOpenScreenshot = () => {
+    if (selectedNote) setShowScreenshotDialog(true);
+  };
+
+  const handleScreenshotInsert = async (dataUrl) => {
+    if (!editorRef.current || !selectedNote) return;
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[:.]/g, '-')
+      .substring(0, 19);
+    const fileName = `screenshot-${timestamp}.png`;
+    try {
+      const result = await window.electronAPI.attachment.saveEmbedImage({
+        noteId: selectedNote.id,
+        fileName,
+        content: dataUrl,
+        isBase64: true,
+      });
+      editorRef.current.insertImage(result.success ? result.lemonUrl : dataUrl);
+    } catch (error) {
+      console.error('保存截图失败:', error);
+      editorRef.current.insertImage(dataUrl);
+    }
+  };
+
+  const handleScreenshotSave = async (dataUrl) => {
+    if (!selectedNote) return;
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[:.]/g, '-')
+      .substring(0, 19);
+    const fileName = `screenshot-${timestamp}.png`;
+    await handleSaveAsAttachment({
+      noteId: selectedNote.id,
+      fileName,
+      content: dataUrl,
+      isBase64: true,
+      fileType: 'image/png',
+      source: 'manual',
+    });
+  };
 
   return (
     <div className="app">
-      <header className="app-header">
-        <h1>🍋 柠檬</h1>
-        <p className="subtitle">办公效率桌面工具</p>
-        {version && <p className="version">版本 {version}</p>}
-      </header>
+      <div className="app-header">
+        <button
+          className="btn-model-manager"
+          onClick={() => setShowModelManager(true)}
+          title="AI 模型管理"
+        >
+          ⚙️ AI 模型
+        </button>
+      </div>
 
-      <main className="app-main">
-        <div className="welcome-card">
-          <h2>欢迎使用柠檬</h2>
-          <p>您的高效办公助手</p>
+      <div className="app-content">
+        <Sidebar
+          themes={themes}
+          selectedTheme={selectedTheme}
+          onThemeSelect={handleThemeSelect}
+          onThemeCreate={handleThemeCreate}
+          onThemeUpdate={handleThemeUpdate}
+          onThemeDelete={handleThemeDelete}
+          notes={notes}
+          selectedNote={selectedNote}
+          onNoteSelect={handleNoteSelect}
+          onNoteCreate={handleNoteCreate}
+          onNoteDelete={handleNoteDelete}
+        />
+        <NoteEditor
+          ref={editorRef}
+          note={selectedNote}
+          onUpdate={handleNoteUpdate}
+          onToggleAIPanel={(show) =>
+            setShowAIPanel(show !== undefined ? show : !showAIPanel)
+          }
+          onAIGenerate={handleAIGenerate}
+          attachments={attachments}
+          onAddAttachment={handleAddAttachment}
+          onAttachmentDelete={handleAttachmentDelete}
+          onAttachmentRename={handleAttachmentRename}
+          onAttachmentInsert={handleAttachmentInsert}
+          onAttachmentPreview={handleAttachmentPreview}
+          onAttachmentDownload={handleAttachmentDownload}
+          onAttachmentAnalyze={() => setShowAnalyzeDialog(true)}
+          onScreenshot={handleOpenScreenshot}
+        />
+        <AIPanel
+          isVisible={showAIPanel}
+          onClose={() => setShowAIPanel(false)}
+          selectedText={selectedText}
+          requestId={aiRequestId}
+          modelsVersion={modelsVersion}
+          noteContent={selectedNote ? selectedNote.content : ''}
+          onInsert={handleInsertContent}
+          onSaveAsAttachment={handleSaveAsAttachment}
+          currentNoteId={selectedNote?.id}
+        />
+      </div>
 
-          <div className="features">
-            <div className="feature-item">
-              <h3>📝 笔记管理</h3>
-              <p>快速记录和整理您的想法</p>
-            </div>
-            <div className="feature-item">
-              <h3>✅ 任务清单</h3>
-              <p>高效管理日常工作任务</p>
-            </div>
-            <div className="feature-item">
-              <h3>⏰ 时间追踪</h3>
-              <p>记录和分析时间使用</p>
-            </div>
-          </div>
-        </div>
-      </main>
+      <AIModelManager
+        isOpen={showModelManager}
+        onClose={() => {
+          setShowModelManager(false);
+          setModelsVersion((v) => v + 1);
+        }}
+      />
+
+      <AttachmentAnalyzeDialog
+        isOpen={showAnalyzeDialog}
+        onClose={() => setShowAnalyzeDialog(false)}
+        attachments={attachments}
+        currentNoteId={selectedNote?.id}
+        onInsert={(text) => {
+          if (editorRef.current) {
+            const html = text
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/\n/g, '<br>');
+            editorRef.current.insertContent(`<p>${html}</p>`);
+          }
+        }}
+        onInsertImage={handleScreenshotInsert}
+        onSaveAsAttachment={handleSaveAsAttachment}
+      />
+
+      <ScreenshotDialog
+        isOpen={showScreenshotDialog}
+        onClose={() => setShowScreenshotDialog(false)}
+        onInsertToNote={handleScreenshotInsert}
+        onSaveAsAttachment={handleScreenshotSave}
+      />
     </div>
   );
 }

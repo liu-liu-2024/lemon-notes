@@ -1,8 +1,36 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+/* global URL, Buffer */
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  shell,
+  dialog,
+  desktopCapturer,
+  screen,
+  protocol,
+  net,
+} = require('electron');
 const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+const { execFile } = require('child_process');
+const { generateText } = require('./src/services/aiService.cjs');
 
 // 安全配置：禁用不安全的功能
 app.commandLine.appendSwitch('disable-features', 'OutOfBlinkCors');
+
+// 必须在 app.whenReady() 之前注册自定义协议（用于在笔记中嵌入图片）
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'lemon',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+]);
 
 let mainWindow;
 
@@ -17,20 +45,35 @@ function createWindow() {
       contextIsolation: true,
       enableRemoteModule: false,
       sandbox: true,
-      preload: path.join(__dirname, 'preload.js')
+      preload: path.join(__dirname, 'preload.js'),
     },
     // 窗口配置
     frame: true,
     resizable: true,
     minimizable: true,
     maximizable: true,
-    closable: true
+    closable: true,
   });
 
   // 开发环境加载 Vite 服务器，生产环境加载构建文件
   if (process.env.NODE_ENV === 'development') {
-    mainWindow.loadURL('http://localhost:3000');
-    mainWindow.webContents.openDevTools();
+    // 尝试多个端口，直到找到可用的 Vite 服务器
+    const tryPorts = async () => {
+      for (let port = 3000; port <= 3020; port++) {
+        const url = `http://localhost:${port}`;
+        try {
+          await mainWindow.loadURL(url);
+          console.log(`✅ Successfully loaded from: ${url}`);
+          mainWindow.webContents.openDevTools();
+          return;
+        } catch (err) {
+          console.log(`❌ Port ${port} not available, trying next...`);
+        }
+      }
+      console.error('❌ Could not find Vite dev server on any port');
+    };
+
+    tryPorts();
   } else {
     mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
   }
@@ -49,6 +92,22 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // 注册 lemon:// 协议，用于从 userData/attachments 目录提供文件
+  protocol.handle('lemon', (request) => {
+    const url = new URL(request.url);
+    // URL 格式：lemon://img/{noteId}/{fileName}
+    const parts = url.pathname.split('/').filter(Boolean);
+    const noteId = parts[0] ? decodeURIComponent(parts[0]) : '';
+    const fileName = parts[1] ? decodeURIComponent(parts[1]) : '';
+    const filePath = path.join(
+      app.getPath('userData'),
+      'attachments',
+      noteId,
+      fileName
+    );
+    return net.fetch(pathToFileURL(filePath).toString());
+  });
+
   createWindow();
 
   app.on('activate', () => {
@@ -67,4 +126,466 @@ app.on('window-all-closed', () => {
 // IPC 通信示例
 ipcMain.handle('app:getVersion', () => {
   return app.getVersion();
+});
+
+// 附件文件操作相关
+function getAttachmentsDir(noteId) {
+  const dir = path.join(app.getPath('userData'), 'attachments', String(noteId));
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+
+function sanitizeFileName(name) {
+  // eslint-disable-next-line no-control-regex
+  return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').substring(0, 255);
+}
+
+function isPathSafe(filePath) {
+  const attachmentsRoot = path.join(app.getPath('userData'), 'attachments');
+  const resolved = path.resolve(filePath);
+  return resolved.startsWith(attachmentsRoot);
+}
+
+ipcMain.handle(
+  'attachment:saveFile',
+  async (event, { noteId, fileName, content, isBase64 }) => {
+    try {
+      const dir = getAttachmentsDir(noteId);
+      const safeName = sanitizeFileName(fileName);
+      const filePath = path.join(dir, safeName);
+
+      if (isBase64) {
+        const base64Data = content.replace(/^data:[^;]+;base64,/, '');
+        fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
+      } else {
+        fs.writeFileSync(filePath, content, 'utf-8');
+      }
+
+      const stats = fs.statSync(filePath);
+      return { success: true, filePath, fileSize: stats.size };
+    } catch (error) {
+      console.error('attachment:saveFile error:', error);
+      return { success: false, error: error.message };
+    }
+  }
+);
+
+ipcMain.handle(
+  'attachment:saveEmbedImage',
+  async (event, { noteId, fileName, content, isBase64 }) => {
+    try {
+      const dir = getAttachmentsDir(noteId);
+      const safeName = sanitizeFileName(fileName);
+      const filePath = path.join(dir, safeName);
+
+      if (isBase64) {
+        const base64Data = content.replace(/^data:[^;]+;base64,/, '');
+        fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
+      } else {
+        fs.writeFileSync(filePath, content, 'utf-8');
+      }
+
+      const lemonUrl = `lemon://img/${encodeURIComponent(String(noteId))}/${encodeURIComponent(safeName)}`;
+      return { success: true, lemonUrl };
+    } catch (error) {
+      console.error('attachment:saveEmbedImage error:', error);
+      return { success: false, error: error.message };
+    }
+  }
+);
+
+ipcMain.handle('attachment:readFile', async (event, { filePath, asBase64 }) => {
+  try {
+    if (!isPathSafe(filePath)) {
+      return { success: false, error: '不允许访问该路径' };
+    }
+    if (!fs.existsSync(filePath)) {
+      return { success: false, error: '文件不存在' };
+    }
+    if (asBase64) {
+      const buffer = fs.readFileSync(filePath);
+      const ext = path.extname(filePath).toLowerCase();
+      const mimeMap = {
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.gif': 'image/gif',
+        '.webp': 'image/webp',
+        '.svg': 'image/svg+xml',
+      };
+      const mime = mimeMap[ext] || 'application/octet-stream';
+      const base64 = `data:${mime};base64,${buffer.toString('base64')}`;
+      return { success: true, content: base64 };
+    } else {
+      const content = fs.readFileSync(filePath, 'utf-8');
+      return { success: true, content };
+    }
+  } catch (error) {
+    console.error('attachment:readFile error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('attachment:deleteFile', async (event, { filePath }) => {
+  try {
+    if (!isPathSafe(filePath)) {
+      return { success: false, error: '不允许访问该路径' };
+    }
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    return { success: true };
+  } catch (error) {
+    console.error('attachment:deleteFile error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('attachment:deleteByNoteId', async (event, { noteId }) => {
+  try {
+    const dir = path.join(
+      app.getPath('userData'),
+      'attachments',
+      String(noteId)
+    );
+    if (fs.existsSync(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    return { success: true };
+  } catch (error) {
+    console.error('attachment:deleteByNoteId error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('attachment:openFile', async (event, { filePath }) => {
+  try {
+    if (!isPathSafe(filePath)) {
+      return { success: false, error: '不允许访问该路径' };
+    }
+    if (!fs.existsSync(filePath)) {
+      return { success: false, error: '文件不存在' };
+    }
+    await shell.openPath(filePath);
+    return { success: true };
+  } catch (error) {
+    console.error('attachment:openFile error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle(
+  'attachment:saveToDownloads',
+  async (event, { filePath, defaultName }) => {
+    try {
+      if (!isPathSafe(filePath)) {
+        return { success: false, error: '不允许访问该路径' };
+      }
+      if (!fs.existsSync(filePath)) {
+        return { success: false, error: '文件不存在' };
+      }
+      const result = await dialog.showSaveDialog(mainWindow, {
+        defaultPath: path.join(
+          app.getPath('downloads'),
+          defaultName || path.basename(filePath)
+        ),
+      });
+      if (result.canceled) {
+        return { success: false, error: 'canceled' };
+      }
+      fs.copyFileSync(filePath, result.filePath);
+      return { success: true, savedPath: result.filePath };
+    } catch (error) {
+      console.error('attachment:saveToDownloads error:', error);
+      return { success: false, error: error.message };
+    }
+  }
+);
+
+ipcMain.handle('attachment:extractPdfText', async (event, { filePath }) => {
+  try {
+    if (!isPathSafe(filePath)) {
+      return { success: false, error: '不允许访问该路径' };
+    }
+    if (!fs.existsSync(filePath)) {
+      return { success: false, error: '文件不存在' };
+    }
+
+    // Write Python script to a temp file to avoid shell escaping issues
+    const tmpDir = app.getPath('temp');
+    const scriptPath = path.join(tmpDir, 'lemon_pdf_extract.py');
+    const scriptContent = `import sys, json, os, io
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+pdf_path = sys.argv[1]
+if not os.path.exists(pdf_path):
+    print(json.dumps({"success": False, "error": "File not found: " + pdf_path}))
+    sys.exit(0)
+
+try:
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        from PyPDF2 import PdfReader
+
+    reader = PdfReader(pdf_path)
+    pages = []
+    for i, page in enumerate(reader.pages):
+        try:
+            text = page.extract_text() or ''
+        except Exception:
+            text = ''
+        if text.strip():
+            pages.append({"page": i + 1, "text": text})
+    result = {"success": True, "pages": pages, "total_pages": len(reader.pages)}
+    print(json.dumps(result, ensure_ascii=False))
+except Exception as e:
+    print(json.dumps({"success": False, "error": str(e)}, ensure_ascii=False))
+`;
+    fs.writeFileSync(scriptPath, scriptContent, 'utf-8');
+
+    // Try python commands in order
+    const pythonCommands =
+      process.platform === 'win32'
+        ? ['python', 'python3', 'py']
+        : ['python3', 'python'];
+
+    const tryPython = (cmds) => {
+      return new Promise((resolve) => {
+        const tryNext = (index) => {
+          if (index >= cmds.length) {
+            resolve({
+              success: false,
+              error:
+                'PDF 文本提取失败：未找到 Python，请确认已安装 Python 和 pypdf 库',
+            });
+            return;
+          }
+          execFile(
+            cmds[index],
+            [scriptPath, filePath],
+            {
+              timeout: 60000,
+              maxBuffer: 10 * 1024 * 1024,
+              env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+            },
+            (error, stdout, stderr) => {
+              if (error) {
+                console.error(
+                  `PDF extract with ${cmds[index]} failed:`,
+                  error.message
+                );
+                tryNext(index + 1);
+                return;
+              }
+              try {
+                const parsed = JSON.parse(stdout);
+                resolve(parsed);
+              } catch (e) {
+                console.error(
+                  `PDF extract parse failed:`,
+                  stdout.substring(0, 500),
+                  stderr.substring(0, 500)
+                );
+                resolve({
+                  success: false,
+                  error:
+                    'PDF 解析输出异常: ' + (stderr || stdout).substring(0, 200),
+                });
+              }
+            }
+          );
+        };
+        tryNext(0);
+      });
+    };
+
+    return await tryPython(pythonCommands);
+  } catch (error) {
+    console.error('attachment:extractPdfText error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('attachment:pickAndSave', async (event, { noteId }) => {
+  try {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: '选择附件文件',
+      properties: ['openFile', 'multiSelections'],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { success: false, error: 'canceled' };
+    }
+
+    const saved = [];
+    for (const srcPath of result.filePaths) {
+      const originalName = path.basename(srcPath);
+      const safeName = sanitizeFileName(originalName);
+      const dir = getAttachmentsDir(noteId);
+      const destPath = path.join(dir, safeName);
+      fs.copyFileSync(srcPath, destPath);
+      const stats = fs.statSync(destPath);
+      const ext = path.extname(safeName).toLowerCase();
+      const imageExts = [
+        '.png',
+        '.jpg',
+        '.jpeg',
+        '.gif',
+        '.webp',
+        '.svg',
+        '.bmp',
+      ];
+      let fileType = 'application/octet-stream';
+      if (imageExts.includes(ext)) {
+        const mimeMap = {
+          '.png': 'image/png',
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+          '.gif': 'image/gif',
+          '.webp': 'image/webp',
+          '.svg': 'image/svg+xml',
+          '.bmp': 'image/bmp',
+        };
+        fileType = mimeMap[ext] || fileType;
+      } else if (['.md', '.txt'].includes(ext)) {
+        fileType = ext === '.md' ? 'text/markdown' : 'text/plain';
+      } else if (ext === '.pdf') {
+        fileType = 'application/pdf';
+      }
+      saved.push({
+        fileName: safeName,
+        filePath: destPath,
+        fileSize: stats.size,
+        fileType,
+      });
+    }
+    return { success: true, files: saved };
+  } catch (error) {
+    console.error('attachment:pickAndSave error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+// 截图相关 IPC（自定义截图窗口）
+let screenshotOverlayWindow = null;
+
+ipcMain.handle('screenshot:startCapture', (event) => {
+  // eslint-disable-next-line no-async-promise-executor
+  return new Promise(async (resolve) => {
+    try {
+      const primaryDisplay = screen.getPrimaryDisplay();
+      const { width, height } = primaryDisplay.bounds;
+      const scaleFactor = primaryDisplay.scaleFactor;
+
+      // 捕获当前屏幕为缩略图（物理像素大小，保证高分辨率）
+      const sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: {
+          width: Math.round(width * scaleFactor),
+          height: Math.round(height * scaleFactor),
+        },
+      });
+
+      if (!sources || sources.length === 0) {
+        resolve({ success: false, error: '未找到屏幕源，请检查屏幕录制权限' });
+        return;
+      }
+
+      const dataUrl = sources[0].thumbnail.toDataURL();
+
+      // 隐藏主窗口
+      mainWindow.hide();
+
+      // 创建全屏透明覆盖窗口
+      screenshotOverlayWindow = new BrowserWindow({
+        x: primaryDisplay.bounds.x,
+        y: primaryDisplay.bounds.y,
+        width,
+        height,
+        frame: false,
+        transparent: true,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        resizable: false,
+        movable: false,
+        fullscreen: process.platform !== 'win32',
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: false,
+          preload: path.join(__dirname, 'screenshot-overlay-preload.js'),
+        },
+      });
+
+      if (process.platform === 'win32') {
+        screenshotOverlayWindow.setAlwaysOnTop(true, 'screen-saver');
+      }
+
+      screenshotOverlayWindow.loadFile(
+        path.join(__dirname, 'screenshot-overlay.html')
+      );
+
+      screenshotOverlayWindow.once('ready-to-show', () => {
+        screenshotOverlayWindow.show();
+        screenshotOverlayWindow.focus();
+        screenshotOverlayWindow.webContents.send('screenshot:data', {
+          dataUrl,
+          width,
+          height,
+          scaleFactor,
+        });
+      });
+
+      // 接收截图结果（选区确认或取消）
+      const onResult = (evt, result) => {
+        ipcMain.removeListener('screenshot:result', onResult);
+        if (screenshotOverlayWindow && !screenshotOverlayWindow.isDestroyed()) {
+          screenshotOverlayWindow.close();
+          screenshotOverlayWindow = null;
+        }
+        mainWindow.show();
+        mainWindow.focus();
+        resolve(result);
+      };
+      ipcMain.once('screenshot:result', onResult);
+
+      screenshotOverlayWindow.on('closed', () => {
+        screenshotOverlayWindow = null;
+      });
+    } catch (error) {
+      if (screenshotOverlayWindow && !screenshotOverlayWindow.isDestroyed()) {
+        screenshotOverlayWindow.close();
+        screenshotOverlayWindow = null;
+      }
+      mainWindow.show();
+      mainWindow.focus();
+      resolve({ success: false, error: error.message });
+    }
+  });
+});
+
+// AI 生成相关 IPC
+ipcMain.handle('ai:generateText', async (event, params) => {
+  try {
+    // 验证参数
+    if (!params || typeof params !== 'object') {
+      return {
+        success: false,
+        error: '无效的参数',
+      };
+    }
+
+    // 调用 AI 服务
+    const result = await generateText(params);
+    return result;
+  } catch (error) {
+    console.error('AI generation error:', error);
+    return {
+      success: false,
+      error: '生成失败，请稍后重试',
+    };
+  }
 });

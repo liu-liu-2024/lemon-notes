@@ -1,0 +1,554 @@
+import React, {
+  useEffect,
+  useState,
+  forwardRef,
+  useImperativeHandle,
+} from 'react';
+import { useEditor, EditorContent } from '@tiptap/react';
+import { ReactRenderer } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import TextAlign from '@tiptap/extension-text-align';
+import ResizableImage from '../utils/resizableImage';
+import Placeholder from '@tiptap/extension-placeholder';
+import Highlight from '@tiptap/extension-highlight';
+import CodeBlock from '@tiptap/extension-code-block';
+import tippy from 'tippy.js';
+import { SlashCommand, getSuggestionItems } from '../utils/slashCommand';
+import CommandMenu from './CommandMenu';
+import AttachmentPanel from './AttachmentPanel';
+import './NoteEditor.css';
+
+const NoteEditor = forwardRef(
+  (
+    {
+      note,
+      onUpdate,
+      onToggleAIPanel,
+      onAIGenerate,
+      attachments,
+      onAddAttachment,
+      onAttachmentDelete,
+      onAttachmentRename,
+      onAttachmentInsert,
+      onAttachmentPreview,
+      onAttachmentDownload,
+      onAttachmentAnalyze,
+      onScreenshot,
+    },
+    ref
+  ) => {
+    const [showColorPicker, setShowColorPicker] = useState(false);
+    const [showHighlightPicker, setShowHighlightPicker] = useState(false);
+    const fileInputRef = React.useRef(null);
+
+    // 使用 ref 保持最新的 note 和 onUpdate 引用，避免 useEditor 闭包中引用过时
+    const noteRef = React.useRef(note);
+    const onUpdateRef = React.useRef(onUpdate);
+    useEffect(() => {
+      noteRef.current = note;
+      onUpdateRef.current = onUpdate;
+    }, [note, onUpdate]);
+
+    const editor = useEditor({
+      extensions: [
+        StarterKit.configure({
+          codeBlock: false, // 使用自定义 CodeBlock
+        }),
+        TextAlign.configure({
+          types: ['heading', 'paragraph'],
+        }),
+        ResizableImage,
+        Placeholder.configure({
+          placeholder: '输入 / 开始编辑...',
+        }),
+        Highlight.configure({
+          multicolor: true,
+        }),
+        CodeBlock,
+        SlashCommand.configure({
+          suggestion: {
+            items: getSuggestionItems,
+            render: () => {
+              let component;
+              let popup;
+
+              return {
+                onStart: (props) => {
+                  component = new ReactRenderer(CommandMenu, {
+                    props,
+                    editor: props.editor,
+                  });
+
+                  if (!props.clientRect) {
+                    return;
+                  }
+
+                  popup = tippy('body', {
+                    getReferenceClientRect: props.clientRect,
+                    appendTo: () => document.body,
+                    content: component.element,
+                    showOnCreate: true,
+                    interactive: true,
+                    trigger: 'manual',
+                    placement: 'bottom-start',
+                  });
+                },
+
+                onUpdate(props) {
+                  component.updateProps(props);
+
+                  if (!props.clientRect) {
+                    return;
+                  }
+
+                  popup[0].setProps({
+                    getReferenceClientRect: props.clientRect,
+                  });
+                },
+
+                onKeyDown(props) {
+                  if (props.event.key === 'Escape') {
+                    popup[0].hide();
+                    return true;
+                  }
+
+                  return component.ref?.onKeyDown(props);
+                },
+
+                onExit() {
+                  popup[0].destroy();
+                  component.destroy();
+                },
+              };
+            },
+          },
+        }),
+      ],
+      content: note?.content || '',
+      onUpdate: ({ editor }) => {
+        const html = editor.getHTML();
+        // 通过 ref 获取最新的 note 和 onUpdate，避免闭包引用过时
+        const currentNote = noteRef.current;
+        const currentOnUpdate = onUpdateRef.current;
+        if (currentNote && currentOnUpdate) {
+          currentOnUpdate(currentNote.id, { content: html });
+        }
+      },
+    });
+
+    useEffect(() => {
+      if (editor && note) {
+        const currentContent = editor.getHTML();
+        if (currentContent !== note.content) {
+          // Defer outside React's commit phase to avoid TipTap's internal
+          // flushSync conflicting with an in-progress React render.
+          window.queueMicrotask(() => {
+            if (!editor.isDestroyed) {
+              editor.commands.setContent(note.content || '');
+            }
+          });
+        }
+      }
+    }, [note?.id, editor]);
+
+    // 暴露方法给父组件
+    useImperativeHandle(
+      ref,
+      () => ({
+        insertContent: (content) => {
+          if (editor) {
+            editor.chain().focus().insertContent(content).run();
+          }
+        },
+        insertImage: (src) => {
+          if (editor) {
+            editor.chain().focus().setImage({ src }).run();
+          }
+        },
+      }),
+      [editor]
+    );
+
+    const handleTitleChange = (e) => {
+      if (note && onUpdate) {
+        onUpdate(note.id, { title: e.target.value });
+      }
+    };
+
+    const handleImageUpload = async (e) => {
+      const file = e.target.files?.[0];
+      // Reset input so the same file can be selected again
+      e.target.value = '';
+      if (!file || !file.type.startsWith('image/') || !note) return;
+
+      const reader = new window.FileReader();
+      reader.onload = async (event) => {
+        const dataUrl = event.target?.result;
+        if (!dataUrl || !editor) return;
+
+        const ext = file.name.split('.').pop() || 'png';
+        const fileName = `img-${Date.now()}.${ext}`;
+        try {
+          const result = await window.electronAPI.attachment.saveEmbedImage({
+            noteId: note.id,
+            fileName,
+            content: dataUrl,
+            isBase64: true,
+          });
+          editor
+            .chain()
+            .focus()
+            .setImage({ src: result.success ? result.lemonUrl : dataUrl })
+            .run();
+        } catch {
+          editor.chain().focus().setImage({ src: dataUrl }).run();
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    const addImage = () => {
+      fileInputRef.current?.click();
+    };
+
+    const handleAIGenerate = () => {
+      if (editor) {
+        const { from, to } = editor.state.selection;
+        const text = editor.state.doc.textBetween(from, to, ' ');
+
+        // 通知父组件打开 AI 面板并传递选中的文本
+        if (onAIGenerate) {
+          onAIGenerate(text);
+        }
+
+        // 打开 AI 面板
+        if (onToggleAIPanel) {
+          onToggleAIPanel(true);
+        }
+      }
+    };
+
+    if (!note) {
+      return (
+        <div className="note-editor empty">
+          <div className="empty-editor-state">
+            <h2>选择或创建一篇笔记</h2>
+            <p>在左侧选择一个主题，然后创建或选择笔记开始编辑</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="note-editor">
+        <div className="editor-header">
+          <input
+            type="text"
+            className="note-title-input"
+            value={note.title || ''}
+            onChange={handleTitleChange}
+            placeholder="无标题"
+          />
+          {onToggleAIPanel && (
+            <button
+              className="btn-ai-toggle"
+              onClick={onToggleAIPanel}
+              title="切换 AI 面板"
+            >
+              ✨ AI
+            </button>
+          )}
+        </div>
+
+        {editor && (
+          <div className="editor-toolbar">
+            <button
+              onClick={() => editor.chain().focus().toggleBold().run()}
+              className={editor.isActive('bold') ? 'is-active' : ''}
+              title="加粗 (Ctrl+B)"
+            >
+              <strong>B</strong>
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+              className={editor.isActive('italic') ? 'is-active' : ''}
+              title="斜体 (Ctrl+I)"
+            >
+              <em>I</em>
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleUnderline().run()}
+              className={editor.isActive('underline') ? 'is-active' : ''}
+              title="下划线 (Ctrl+U)"
+            >
+              <u>U</u>
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleStrike().run()}
+              className={editor.isActive('strike') ? 'is-active' : ''}
+              title="删除线"
+            >
+              <s>S</s>
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleCode().run()}
+              className={editor.isActive('code') ? 'is-active' : ''}
+              title="行内代码"
+            >
+              {'</>'}
+            </button>
+
+            <div className="toolbar-divider"></div>
+
+            <button
+              onClick={() =>
+                editor.chain().focus().toggleHeading({ level: 1 }).run()
+              }
+              className={
+                editor.isActive('heading', { level: 1 }) ? 'is-active' : ''
+              }
+              title="标题 1"
+            >
+              H1
+            </button>
+            <button
+              onClick={() =>
+                editor.chain().focus().toggleHeading({ level: 2 }).run()
+              }
+              className={
+                editor.isActive('heading', { level: 2 }) ? 'is-active' : ''
+              }
+              title="标题 2"
+            >
+              H2
+            </button>
+            <button
+              onClick={() =>
+                editor.chain().focus().toggleHeading({ level: 3 }).run()
+              }
+              className={
+                editor.isActive('heading', { level: 3 }) ? 'is-active' : ''
+              }
+              title="标题 3"
+            >
+              H3
+            </button>
+
+            <div className="toolbar-divider"></div>
+
+            <div className="color-picker-wrapper">
+              <button
+                onClick={() => setShowHighlightPicker(!showHighlightPicker)}
+                className={editor.isActive('highlight') ? 'is-active' : ''}
+                title="高亮背景色"
+              >
+                🎨
+              </button>
+              {showHighlightPicker && (
+                <div className="color-picker-dropdown">
+                  <button
+                    onClick={() => {
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHighlight({ color: '#fef08a' })
+                        .run();
+                      setShowHighlightPicker(false);
+                    }}
+                    style={{ backgroundColor: '#fef08a' }}
+                  ></button>
+                  <button
+                    onClick={() => {
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHighlight({ color: '#bfdbfe' })
+                        .run();
+                      setShowHighlightPicker(false);
+                    }}
+                    style={{ backgroundColor: '#bfdbfe' }}
+                  ></button>
+                  <button
+                    onClick={() => {
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHighlight({ color: '#fecaca' })
+                        .run();
+                      setShowHighlightPicker(false);
+                    }}
+                    style={{ backgroundColor: '#fecaca' }}
+                  ></button>
+                  <button
+                    onClick={() => {
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHighlight({ color: '#bbf7d0' })
+                        .run();
+                      setShowHighlightPicker(false);
+                    }}
+                    style={{ backgroundColor: '#bbf7d0' }}
+                  ></button>
+                  <button
+                    onClick={() => {
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHighlight({ color: '#e9d5ff' })
+                        .run();
+                      setShowHighlightPicker(false);
+                    }}
+                    style={{ backgroundColor: '#e9d5ff' }}
+                  ></button>
+                  <button
+                    onClick={() => {
+                      editor.chain().focus().unsetHighlight().run();
+                      setShowHighlightPicker(false);
+                    }}
+                    className="clear-color"
+                  >
+                    清除
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="toolbar-divider"></div>
+
+            <button
+              onClick={() => editor.chain().focus().toggleBulletList().run()}
+              className={editor.isActive('bulletList') ? 'is-active' : ''}
+              title="无序列表"
+            >
+              •
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleOrderedList().run()}
+              className={editor.isActive('orderedList') ? 'is-active' : ''}
+              title="有序列表"
+            >
+              1.
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleBlockquote().run()}
+              className={editor.isActive('blockquote') ? 'is-active' : ''}
+              title="引用"
+            >
+              "
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+              className={editor.isActive('codeBlock') ? 'is-active' : ''}
+              title="代码块"
+            >
+              {'{ }'}
+            </button>
+
+            <div className="toolbar-divider"></div>
+
+            <button
+              onClick={() => editor.chain().focus().setTextAlign('left').run()}
+              className={
+                editor.isActive({ textAlign: 'left' }) ? 'is-active' : ''
+              }
+              title="左对齐"
+            >
+              ⬅
+            </button>
+            <button
+              onClick={() =>
+                editor.chain().focus().setTextAlign('center').run()
+              }
+              className={
+                editor.isActive({ textAlign: 'center' }) ? 'is-active' : ''
+              }
+              title="居中"
+            >
+              ↔
+            </button>
+            <button
+              onClick={() => editor.chain().focus().setTextAlign('right').run()}
+              className={
+                editor.isActive({ textAlign: 'right' }) ? 'is-active' : ''
+              }
+              title="右对齐"
+            >
+              ➡
+            </button>
+
+            <div className="toolbar-divider"></div>
+
+            <button
+              onClick={() => editor.chain().focus().setHorizontalRule().run()}
+              title="分隔线"
+            >
+              ―
+            </button>
+            <button onClick={addImage} title="插入图片">
+              🖼️
+            </button>
+            {onAddAttachment && (
+              <button onClick={onAddAttachment} title="添加附件">
+                📎
+              </button>
+            )}
+            {onScreenshot && (
+              <button onClick={onScreenshot} title="截图">
+                📷
+              </button>
+            )}
+            <button
+              onClick={handleAIGenerate}
+              title="AI 生成 (Ctrl+G)"
+              className="btn-ai-generate"
+            >
+              ✨ AI
+            </button>
+            <button
+              onClick={() => editor.chain().focus().undo().run()}
+              disabled={!editor.can().undo()}
+              title="撤销 (Ctrl+Z)"
+            >
+              ↶
+            </button>
+            <button
+              onClick={() => editor.chain().focus().redo().run()}
+              disabled={!editor.can().redo()}
+              title="重做 (Ctrl+Y)"
+            >
+              ↷
+            </button>
+          </div>
+        )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handleImageUpload}
+        />
+
+        <div className="editor-content-wrapper">
+          <EditorContent editor={editor} className="editor-content" />
+          <AttachmentPanel
+            attachments={attachments}
+            onAdd={onAddAttachment}
+            onDelete={onAttachmentDelete}
+            onRename={onAttachmentRename}
+            onInsertToNote={onAttachmentInsert}
+            onPreview={onAttachmentPreview}
+            onDownload={onAttachmentDownload}
+            onAnalyze={onAttachmentAnalyze}
+            onScreenshot={onScreenshot}
+          />
+        </div>
+      </div>
+    );
+  }
+);
+
+NoteEditor.displayName = 'NoteEditor';
+
+export default NoteEditor;

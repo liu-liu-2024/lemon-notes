@@ -1,0 +1,411 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { aiModelService, apiKeyService } from '../services/dataService';
+import './AttachmentAnalyzeDialog.css';
+
+function AttachmentAnalyzeDialog({
+  isOpen,
+  onClose,
+  attachments,
+  onInsert,
+  onInsertImage,
+  onSaveAsAttachment,
+  currentNoteId,
+}) {
+  const [models, setModels] = useState([]);
+  const [selectedModel, setSelectedModel] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [prompt, setPrompt] = useState('');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [result, setResult] = useState('');
+  const [resultType, setResultType] = useState('text'); // 'text' | 'image'
+  const [errorMsg, setErrorMsg] = useState('');
+  const resultRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      loadModels();
+      setSelectedIds(new Set());
+      setPrompt('');
+      setResult('');
+      setResultType('text');
+      setErrorMsg('');
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (resultRef.current) {
+      resultRef.current.scrollTop = resultRef.current.scrollHeight;
+    }
+  }, [result]);
+
+  const loadModels = async () => {
+    const allModels = await aiModelService.getAll();
+    const textModels = allModels.filter((m) => m.is_enabled);
+    setModels(textModels);
+    const defaultModel = textModels.find((m) => m.is_default) || textModels[0];
+    setSelectedModel(defaultModel || null);
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === attachments.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(attachments.map((a) => a.id)));
+    }
+  };
+
+  const getFileIcon = (fileType) => {
+    if (fileType && fileType.startsWith('image')) return '🖼️';
+    if (fileType === 'text/markdown' || fileType === 'text/plain') return '📄';
+    if (fileType === 'application/pdf') return '📕';
+    return '📎';
+  };
+
+  const formatFileSize = (bytes) => {
+    if (!bytes || bytes === 0) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  };
+
+  const handleAnalyze = async () => {
+    if (selectedIds.size === 0) {
+      setErrorMsg('请至少选择一个附件');
+      return;
+    }
+    if (!selectedModel) {
+      setErrorMsg('请选择一个 AI 模型');
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setResult('');
+    setResultType('text');
+    setErrorMsg('');
+
+    try {
+      const apiKey = await apiKeyService.getByProvider(selectedModel.provider);
+      if (!apiKey) {
+        setErrorMsg(`请先配置 ${selectedModel.provider} 的 API Key`);
+        setIsAnalyzing(false);
+        return;
+      }
+
+      // Read selected file contents, truncate to fit context window
+      const selected = attachments.filter((a) => selectedIds.has(a.id));
+      const fileParts = [];
+      const maxPerFile = Math.floor(50000 / selected.length);
+
+      for (const att of selected) {
+        const isImage = att.file_type && att.file_type.startsWith('image');
+        const isPdf =
+          att.file_type === 'application/pdf' ||
+          (att.file_name && att.file_name.toLowerCase().endsWith('.pdf'));
+
+        if (isPdf) {
+          // PDF: use Python pypdf to extract text
+          const pdfResult = await window.electronAPI.attachment.extractPdfText({
+            filePath: att.file_path,
+          });
+
+          if (pdfResult.success && pdfResult.pages) {
+            let content = pdfResult.pages
+              .map((p) => `[第${p.page}页]\n${p.text}`)
+              .join('\n\n');
+            if (content.length > maxPerFile) {
+              content =
+                content.substring(0, maxPerFile) +
+                `\n...(内容已截断，共 ${pdfResult.total_pages} 页)`;
+            }
+            fileParts.push(
+              `--- PDF 文件: ${att.file_name} (共 ${pdfResult.total_pages} 页) ---\n${content}`
+            );
+          } else {
+            fileParts.push(
+              `--- PDF 文件: ${att.file_name} ---\n(PDF 文本提取失败: ${pdfResult.error || '未知错误'})`
+            );
+          }
+        } else if (isImage) {
+          fileParts.push(
+            `[图片文件: ${att.file_name}]（图片内容无法以文本分析，请使用支持多模态的模型）`
+          );
+        } else {
+          // Text files: read directly
+          const readResult = await window.electronAPI.attachment.readFile({
+            filePath: att.file_path,
+            asBase64: false,
+          });
+
+          if (readResult.success) {
+            let content = readResult.content;
+            if (content.length > maxPerFile) {
+              content =
+                content.substring(0, maxPerFile) +
+                `\n...(内容已截断，原始长度 ${readResult.content.length} 字符)`;
+            }
+            fileParts.push(`--- 文件: ${att.file_name} ---\n${content}`);
+          } else {
+            fileParts.push(
+              `--- 文件: ${att.file_name} ---\n(读取失败: ${readResult.error})`
+            );
+          }
+        }
+      }
+
+      const fileContext = fileParts.join('\n\n');
+      const userPrompt =
+        prompt.trim() || '请分析以下文件内容，给出总结和关键信息。';
+      const userMessage = {
+        role: 'user',
+        content: `${userPrompt}\n\n${fileContext}`,
+      };
+
+      const aiResult = await window.electronAPI.ai.generateText({
+        provider: selectedModel.provider,
+        model: selectedModel.model_identifier,
+        apiKey: apiKey,
+        apiEndpoint: selectedModel.api_endpoint,
+        modelType: selectedModel.model_type,
+        messages: [userMessage],
+        systemPrompt:
+          '你是一个文件分析助手。用户会提供一个或多个文件的内容，请根据用户的要求进行分析。',
+      });
+
+      if (aiResult.success) {
+        setResult(aiResult.content);
+        setResultType(aiResult.type === 'image' ? 'image' : 'text');
+      } else {
+        const errText = aiResult.error || '未知错误';
+        if (errText.includes('400')) {
+          setErrorMsg(
+            `分析失败: 请求被拒绝 (400)。可能原因：文件内容过长超过模型上下文限制，请尝试减少选中的文件数量。`
+          );
+        } else {
+          setErrorMsg(`分析失败: ${errText}`);
+        }
+      }
+    } catch (error) {
+      console.error('Analyze error:', error);
+      setErrorMsg('分析失败，请检查网络连接和 API 配置');
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleSave = () => {
+    if (!onSaveAsAttachment || !currentNoteId || !result) return;
+    const timestamp = Date.now();
+    if (resultType === 'image') {
+      const match = result.match(/^data:image\/([^;]+);/);
+      const ext = match ? match[1] : 'png';
+      onSaveAsAttachment({
+        noteId: currentNoteId,
+        fileName: `AI生成图片_${timestamp}.${ext}`,
+        content: result,
+        isBase64: true,
+        fileType: `image/${ext}`,
+        source: 'ai',
+      });
+    } else {
+      onSaveAsAttachment({
+        noteId: currentNoteId,
+        fileName: `AI分析结果_${timestamp}.md`,
+        content: result,
+        isBase64: false,
+        fileType: 'text/markdown',
+        source: 'ai',
+      });
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="analyze-overlay" onClick={onClose}>
+      <div className="analyze-dialog" onClick={(e) => e.stopPropagation()}>
+        <div className="analyze-header">
+          <h2>附件分析</h2>
+          <button className="analyze-close" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        <div className="analyze-body">
+          {/* Left: file selection */}
+          <div className="analyze-left">
+            <div className="analyze-section-title">
+              <span>选择附件</span>
+              <button className="analyze-select-all" onClick={toggleSelectAll}>
+                {selectedIds.size === attachments.length ? '取消全选' : '全选'}
+              </button>
+            </div>
+            <div className="analyze-file-list">
+              {attachments.length === 0 ? (
+                <div className="analyze-empty">暂无附件</div>
+              ) : (
+                attachments.map((att) => (
+                  <label
+                    key={att.id}
+                    className={`analyze-file-item ${selectedIds.has(att.id) ? 'selected' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(att.id)}
+                      onChange={() => toggleSelect(att.id)}
+                    />
+                    <span className="analyze-file-icon">
+                      {getFileIcon(att.file_type)}
+                    </span>
+                    <div className="analyze-file-info">
+                      <span className="analyze-file-name">{att.file_name}</span>
+                      <span className="analyze-file-size">
+                        {formatFileSize(att.file_size)}
+                      </span>
+                    </div>
+                  </label>
+                ))
+              )}
+            </div>
+
+            <div className="analyze-section-title">选择模型</div>
+            <select
+              className="analyze-model-select"
+              value={selectedModel?.id || ''}
+              onChange={(e) => {
+                const m = models.find((m) => m.id === parseInt(e.target.value));
+                setSelectedModel(m);
+              }}
+              disabled={isAnalyzing}
+            >
+              {models.length === 0 ? (
+                <option value="">无可用文本模型</option>
+              ) : (
+                models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.provider})
+                  </option>
+                ))
+              )}
+            </select>
+
+            <div className="analyze-section-title">分析指令（可选）</div>
+            <textarea
+              className="analyze-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="请分析以下文件内容，给出总结和关键信息。"
+              rows={3}
+              disabled={isAnalyzing}
+            />
+
+            <button
+              className="analyze-btn"
+              onClick={handleAnalyze}
+              disabled={isAnalyzing || selectedIds.size === 0 || !selectedModel}
+            >
+              {isAnalyzing ? '分析中...' : `分析 (${selectedIds.size} 个文件)`}
+            </button>
+          </div>
+
+          {/* Right: result */}
+          <div className="analyze-right">
+            <div className="analyze-result-header">
+              <span className="analyze-section-title">分析结果</span>
+              {result && (
+                <div className="analyze-insert-actions">
+                  {resultType === 'image' ? (
+                    <>
+                      {onInsertImage && (
+                        <button
+                          className="analyze-insert-btn analyze-insert-all"
+                          onClick={() => onInsertImage(result)}
+                        >
+                          插入图片到笔记
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {onInsert && (
+                        <button
+                          className="analyze-insert-btn"
+                          onClick={() => {
+                            const sel = window.getSelection();
+                            const text = sel && sel.toString().trim();
+                            if (text) {
+                              onInsert(text);
+                            } else {
+                              window.alert('请先在分析结果中选中要插入的文本');
+                            }
+                          }}
+                        >
+                          插入选中
+                        </button>
+                      )}
+                      {onInsert && (
+                        <button
+                          className="analyze-insert-btn analyze-insert-all"
+                          onClick={() => onInsert(result)}
+                        >
+                          插入全部
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {onSaveAsAttachment && currentNoteId && (
+                    <button
+                      className="analyze-insert-btn analyze-save-btn"
+                      onClick={handleSave}
+                    >
+                      💾 保存为附件
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="analyze-result" ref={resultRef}>
+              {errorMsg && <div className="analyze-error">{errorMsg}</div>}
+              {isAnalyzing && !result && (
+                <div className="analyze-loading">正在分析中，请稍候...</div>
+              )}
+              {result ? (
+                resultType === 'image' ? (
+                  <div className="analyze-result-image-wrap">
+                    <img
+                      src={result}
+                      alt="AI 生成图片"
+                      className="analyze-result-image"
+                    />
+                  </div>
+                ) : (
+                  <div className="analyze-result-content">{result}</div>
+                )
+              ) : (
+                !isAnalyzing &&
+                !errorMsg && (
+                  <div className="analyze-placeholder">
+                    选择附件并点击"分析"按钮查看结果
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AttachmentAnalyzeDialog;

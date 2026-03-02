@@ -10,12 +10,13 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor: ['react', 'react-dom']
-        }
-      }
-    }
+          vendor: ['react', 'react-dom'],
+        },
+      },
+    },
   },
   server: {
-    port: 3000
-  }
+    port: 3000,
+    strictPort: true, // 如果端口被占用，报错而不是尝试其他端口
+  },
 });

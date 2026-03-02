@@ -1,0 +1,631 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { aiModelService, apiKeyService } from '../services/dataService';
+import './AIPanel.css';
+
+function AIPanel({
+  isVisible,
+  onClose,
+  selectedText,
+  requestId,
+  modelsVersion,
+  noteContent,
+  onInsert,
+  onSaveAsAttachment,
+  currentNoteId,
+}) {
+  const [models, setModels] = useState([]);
+  const [selectedModel, setSelectedModel] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [inputText, setInputText] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [useNoteContext, setUseNoteContext] = useState(false);
+  const [pendingText, setPendingText] = useState(null);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [lastFailedText, setLastFailedText] = useState(null);
+  const [isTruncated, setIsTruncated] = useState(false);
+  const [referenceImage, setReferenceImage] = useState(null);
+  const messagesEndRef = useRef(null);
+  const selectedModelIdRef = useRef(null);
+  const referenceImageInputRef = useRef(null);
+
+  // 切换到非图片模型时清除参考图
+  useEffect(() => {
+    if (selectedModel?.model_type !== 'image') {
+      setReferenceImage(null);
+    }
+  }, [selectedModel?.model_type]);
+
+  useEffect(() => {
+    if (isVisible) {
+      loadModels();
+    }
+  }, [isVisible, modelsVersion]);
+
+  useEffect(() => {
+    // 如果有选中的文本且面板刚打开，标记为待处理
+    // requestId 每次点击 AI 生成按钮都会递增，确保相同文本也能重新触发
+    if (isVisible && selectedText && requestId > 0) {
+      setMessages([]);
+      setErrorMsg(null);
+      setLastFailedText(null);
+      setPendingText(selectedText);
+    }
+  }, [isVisible, selectedText, requestId]);
+
+  // 当模型加载完成且有待处理的文本时，自动发送
+  useEffect(() => {
+    if (selectedModel && pendingText) {
+      handleAutoGenerate(pendingText);
+      setPendingText(null);
+    }
+  }, [selectedModel, pendingText]);
+
+  const handleAutoGenerate = async (text) => {
+    if (!text.trim()) return;
+
+    // 添加用户消息到历史
+    const userMessage = { role: 'user', content: text.trim() };
+    setMessages([userMessage]);
+    setIsGenerating(true);
+    setErrorMsg(null);
+    setLastFailedText(null);
+    setIsTruncated(false);
+
+    try {
+      // 获取 API Key
+      const apiKey = await apiKeyService.getByProvider(selectedModel.provider);
+
+      if (!apiKey) {
+        setErrorMsg(`请先配置 ${selectedModel.provider} 的 API Key`);
+        setLastFailedText(text);
+        setIsGenerating(false);
+        return;
+      }
+
+      // 构建系统提示（如果启用笔记上下文）
+      let systemPrompt = '';
+      if (useNoteContext && noteContent) {
+        systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
+      }
+
+      // 调用 AI API（通过主进程）
+      const result = await window.electronAPI.ai.generateText({
+        provider: selectedModel.provider,
+        model: selectedModel.model_identifier,
+        apiKey: apiKey,
+        apiEndpoint: selectedModel.api_endpoint,
+        modelType: selectedModel.model_type,
+        messages: [userMessage],
+        systemPrompt: systemPrompt,
+        referenceImage:
+          selectedModel.model_type === 'image' ? referenceImage : null,
+      });
+
+      if (result.success) {
+        const assistantMessage = {
+          role: 'assistant',
+          content: result.content,
+          type: result.type === 'image' ? 'image' : 'text',
+        };
+        setMessages([userMessage, assistantMessage]);
+        // 检测内容是否被截断
+        if (result.finishReason === 'length') {
+          setIsTruncated(true);
+        }
+      } else {
+        setErrorMsg(`生成失败: ${result.error}`);
+        setLastFailedText(text);
+        setMessages([userMessage]);
+      }
+    } catch (error) {
+      console.error('Generation error:', error);
+      setErrorMsg('生成失败，请检查网络连接和 API 配置');
+      setLastFailedText(text);
+      setMessages([userMessage]);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const loadModels = async () => {
+    // 记住当前选中的模型 ID，然后重置 selectedModel 防止竞态
+    selectedModelIdRef.current =
+      selectedModel?.id || selectedModelIdRef.current;
+    setSelectedModel(null);
+
+    const allModels = await aiModelService.getAll();
+    const enabledModels = allModels.filter((m) => m.is_enabled);
+    setModels(enabledModels);
+
+    if (enabledModels.length === 0) {
+      return;
+    }
+
+    // 如果之前选中的模型仍然存在，保持选中；否则选默认模型
+    const prevId = selectedModelIdRef.current;
+    const stillExists = prevId && enabledModels.find((m) => m.id === prevId);
+    const chosen =
+      stillExists ||
+      enabledModels.find((m) => m.is_default) ||
+      enabledModels[0];
+    setSelectedModel(chosen);
+    selectedModelIdRef.current = chosen.id;
+  };
+
+  const handleRetry = () => {
+    if (lastFailedText) {
+      setErrorMsg(null);
+      handleAutoGenerate(lastFailedText);
+    }
+  };
+
+  const handleContinueGenerate = async () => {
+    if (!selectedModel || messages.length === 0) return;
+
+    // 在当前对话历史基础上追加"请继续"指令
+    const continueMessage = { role: 'user', content: '请继续' };
+    const newMessages = [...messages, continueMessage];
+    setMessages(newMessages);
+    setIsGenerating(true);
+    setIsTruncated(false);
+    setErrorMsg(null);
+
+    try {
+      const apiKey = await apiKeyService.getByProvider(selectedModel.provider);
+      if (!apiKey) {
+        setErrorMsg(`请先配置 ${selectedModel.provider} 的 API Key`);
+        setIsGenerating(false);
+        return;
+      }
+
+      let systemPrompt = '';
+      if (useNoteContext && noteContent) {
+        systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
+      }
+
+      const result = await window.electronAPI.ai.generateText({
+        provider: selectedModel.provider,
+        model: selectedModel.model_identifier,
+        apiKey: apiKey,
+        apiEndpoint: selectedModel.api_endpoint,
+        modelType: selectedModel.model_type,
+        messages: newMessages,
+        systemPrompt: systemPrompt,
+        referenceImage:
+          selectedModel.model_type === 'image' ? referenceImage : null,
+      });
+
+      if (result.success) {
+        const assistantMessage = {
+          role: 'assistant',
+          content: result.content,
+          type: result.type === 'image' ? 'image' : 'text',
+        };
+        setMessages([...newMessages, assistantMessage]);
+        if (result.finishReason === 'length') {
+          setIsTruncated(true);
+        }
+      } else {
+        setErrorMsg(`生成失败: ${result.error}`);
+        setMessages(messages);
+      }
+    } catch (error) {
+      console.error('Continue generation error:', error);
+      setErrorMsg('继续生成失败，请检查网络连接');
+      setMessages(messages);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleSend = async () => {
+    if (!selectedModel) {
+      setErrorMsg('请先选择一个 AI 模型');
+      return;
+    }
+
+    if (!inputText.trim()) return;
+
+    // 添加用户消息到历史
+    const userMessage = { role: 'user', content: inputText.trim() };
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
+    setInputText('');
+    setIsGenerating(true);
+    setErrorMsg(null);
+    setIsTruncated(false);
+
+    try {
+      // 获取 API Key
+      const apiKey = await apiKeyService.getByProvider(selectedModel.provider);
+
+      if (!apiKey) {
+        setErrorMsg(`请先配置 ${selectedModel.provider} 的 API Key`);
+        setIsGenerating(false);
+        return;
+      }
+
+      // 构建系统提示（如果启用笔记上下文）
+      let systemPrompt = '';
+      if (useNoteContext && noteContent) {
+        systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
+      }
+
+      // 调用 AI API（通过主进程）
+      const result = await window.electronAPI.ai.generateText({
+        provider: selectedModel.provider,
+        model: selectedModel.model_identifier,
+        apiKey: apiKey,
+        apiEndpoint: selectedModel.api_endpoint,
+        modelType: selectedModel.model_type,
+        messages: newMessages,
+        systemPrompt: systemPrompt,
+        referenceImage:
+          selectedModel.model_type === 'image' ? referenceImage : null,
+      });
+
+      if (result.success) {
+        // 添加 AI 回复到历史
+        const assistantMessage = {
+          role: 'assistant',
+          content: result.content,
+          type: result.type === 'image' ? 'image' : 'text',
+        };
+        setMessages([...newMessages, assistantMessage]);
+        if (result.finishReason === 'length') {
+          setIsTruncated(true);
+        }
+      } else {
+        setErrorMsg(`生成失败: ${result.error}`);
+        // 移除失败的用户消息
+        setMessages(messages);
+      }
+    } catch (error) {
+      console.error('Generation error:', error);
+      setErrorMsg('生成失败，请检查网络连接和 API 配置');
+      // 移除失败的用户消息
+      setMessages(messages);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const handleClearChat = () => {
+    if (window.confirm('确定要清空对话历史吗？')) {
+      setMessages([]);
+      setErrorMsg(null);
+      setLastFailedText(null);
+    }
+  };
+
+  const handleInsertToNote = () => {
+    // 将整个对话历史转换为 HTML 插入到笔记
+    const conversationHtml = messages
+      .map((msg) => {
+        const role = msg.role === 'user' ? '我' : 'AI';
+        if (msg.type === 'image') {
+          return `<p><strong>${role}：</strong></p><img src="${msg.content}" style="max-width:100%;" />`;
+        }
+        const escapedContent = msg.content
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br>');
+        return `<p><strong>${role}：</strong>${escapedContent}</p>`;
+      })
+      .join('');
+
+    if (onInsert) {
+      onInsert(conversationHtml);
+    }
+  };
+
+  const handleInsertSingleMessage = (content, type) => {
+    if (type === 'image') {
+      if (onInsert) {
+        onInsert(`<img src="${content}" style="max-width:100%;" />`);
+      }
+      return;
+    }
+    // 将单条 AI 回复转换为 HTML 插入到笔记
+    const escapedContent = content
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+    const html = `<p>${escapedContent}</p>`;
+
+    if (onInsert) {
+      onInsert(html);
+    }
+  };
+
+  const handleSaveAsAttachment = (content, type) => {
+    if (!onSaveAsAttachment || !currentNoteId) return;
+    const timestamp = Date.now();
+    if (type === 'image') {
+      const match = content.match(/^data:image\/([^;]+);/);
+      const ext = match ? match[1] : 'png';
+      onSaveAsAttachment({
+        noteId: currentNoteId,
+        fileName: `AI_生成图片_${timestamp}.${ext}`,
+        content,
+        isBase64: true,
+        fileType: `image/${ext}`,
+        source: 'ai',
+      });
+    } else {
+      onSaveAsAttachment({
+        noteId: currentNoteId,
+        fileName: `AI_生成内容_${timestamp}.md`,
+        content,
+        isBase64: false,
+        fileType: 'text/markdown',
+        source: 'ai',
+      });
+    }
+  };
+
+  if (!isVisible) return null;
+
+  return (
+    <div className="ai-panel">
+      <div className="ai-panel-header">
+        <h3>AI 对话</h3>
+        <div className="header-actions">
+          {noteContent && (
+            <label className="context-toggle">
+              <input
+                type="checkbox"
+                checked={useNoteContext}
+                onChange={(e) => setUseNoteContext(e.target.checked)}
+              />
+              使用笔记上下文
+            </label>
+          )}
+          <button
+            className="btn-icon"
+            onClick={handleClearChat}
+            title="清空对话"
+          >
+            🗑️
+          </button>
+          <button className="btn-close" onClick={onClose} title="关闭">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div className="ai-panel-content">
+        <div className="form-group model-selector">
+          <label>AI 模型</label>
+          <select
+            value={selectedModel?.id || ''}
+            onChange={(e) => {
+              const model = models.find(
+                (m) => m.id === parseInt(e.target.value)
+              );
+              setSelectedModel(model);
+            }}
+            disabled={isGenerating}
+          >
+            {models.length === 0 ? (
+              <option value="">请先在设置中添加 AI 模型</option>
+            ) : (
+              models.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name} ({model.provider})
+                  {model.model_type === 'image' ? ' [图片]' : ''}
+                </option>
+              ))
+            )}
+          </select>
+          {models.length === 0 && (
+            <p
+              className="hint"
+              style={{
+                fontSize: '12px',
+                color: '#9b9a97',
+                margin: '4px 0 0 0',
+              }}
+            >
+              点击顶部的"⚙️ AI 模型"按钮添加模型
+            </p>
+          )}
+        </div>
+
+        <div className="chat-messages">
+          {messages.length === 0 && (
+            <div className="empty-chat">
+              <p>开始与 AI 对话...</p>
+              {noteContent && (
+                <p className="hint">
+                  提示：可以启用"使用笔记上下文"来基于当前笔记内容对话
+                </p>
+              )}
+            </div>
+          )}
+          {messages.map((msg, index) => (
+            <div key={index} className={`message ${msg.role}`}>
+              <div className="message-role">
+                {msg.role === 'user' ? '我' : 'AI'}
+              </div>
+              {msg.type === 'image' ? (
+                <div className="message-content">
+                  <img
+                    className="message-image"
+                    src={msg.content}
+                    alt="AI 生成的图片"
+                  />
+                </div>
+              ) : (
+                <div className="message-content">{msg.content}</div>
+              )}
+              {msg.role === 'assistant' && (
+                <div className="message-actions">
+                  <button
+                    className="btn-insert-single"
+                    onClick={() =>
+                      handleInsertSingleMessage(msg.content, msg.type)
+                    }
+                    title="插入此回复到笔记"
+                  >
+                    ➕ 插入
+                  </button>
+                  {currentNoteId && onSaveAsAttachment && (
+                    <button
+                      className="btn-save-attachment"
+                      onClick={() =>
+                        handleSaveAsAttachment(msg.content, msg.type)
+                      }
+                      title="保存为附件"
+                    >
+                      💾 保存
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+          {isGenerating && (
+            <div className="message assistant">
+              <div className="message-role">AI</div>
+              <div className="message-content typing">
+                {selectedModel?.model_type === 'image'
+                  ? '正在生成图片...'
+                  : '正在思考...'}
+              </div>
+            </div>
+          )}
+          {isTruncated && !isGenerating && (
+            <div className="message truncated-warning">
+              <div className="message-content">
+                内容未生成完整，已达到模型输出上限。
+              </div>
+              <div className="error-actions">
+                <button className="btn-retry" onClick={handleContinueGenerate}>
+                  ▶ 继续生成
+                </button>
+              </div>
+            </div>
+          )}
+          {errorMsg && !isGenerating && (
+            <div className="message error">
+              <div className="message-content">{errorMsg}</div>
+              <div className="error-actions">
+                {lastFailedText && (
+                  <button className="btn-retry" onClick={handleRetry}>
+                    🔄 重试
+                  </button>
+                )}
+                <button
+                  className="btn-dismiss"
+                  onClick={() => setErrorMsg(null)}
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        <div className="chat-input-area">
+          {/* 参考图上传区 — 仅图片模型显示 */}
+          {selectedModel?.model_type === 'image' && (
+            <div className="reference-image-row">
+              <input
+                ref={referenceImageInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  const reader = new window.FileReader();
+                  reader.onload = (ev) => setReferenceImage(ev.target.result);
+                  reader.readAsDataURL(file);
+                }}
+              />
+              {referenceImage ? (
+                <div className="reference-image-preview">
+                  <img
+                    src={referenceImage}
+                    alt="参考图"
+                    className="reference-image-thumb"
+                  />
+                  <button
+                    className="reference-image-remove"
+                    onClick={() => setReferenceImage(null)}
+                    title="移除参考图"
+                  >
+                    ×
+                  </button>
+                  <span className="reference-image-label">参考图已设置</span>
+                </div>
+              ) : (
+                <button
+                  className="btn-reference-image"
+                  onClick={() => referenceImageInputRef.current?.click()}
+                  title="上传参考图（可选）"
+                >
+                  🖼 上传参考图
+                </button>
+              )}
+            </div>
+          )}
+          <textarea
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyPress={handleKeyPress}
+            placeholder={
+              selectedModel?.model_type === 'image'
+                ? '描述你想生成的图片... (Enter 发送)'
+                : '输入消息... (Enter 发送, Shift+Enter 换行)'
+            }
+            rows={3}
+            disabled={isGenerating || models.length === 0}
+          />
+          <div className="input-actions">
+            {messages.length > 0 && (
+              <button
+                className="btn-secondary"
+                onClick={handleInsertToNote}
+                disabled={isGenerating}
+              >
+                插入对话到笔记
+              </button>
+            )}
+            <button
+              className="btn-primary"
+              onClick={handleSend}
+              disabled={
+                isGenerating || models.length === 0 || !inputText.trim()
+              }
+            >
+              {isGenerating ? '发送中...' : '发送'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AIPanel;

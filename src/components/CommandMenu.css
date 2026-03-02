@@ -1,0 +1,62 @@
+.command-menu {
+  background: white;
+  border: 1px solid #e9e9e7;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  min-width: 280px;
+  z-index: 100;
+}
+
+.command-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+
+.command-item:hover,
+.command-item.selected {
+  background-color: #f7f6f3;
+}
+
+.command-icon {
+  font-size: 18px;
+  font-weight: 600;
+  color: #667eea;
+  min-width: 24px;
+  text-align: center;
+}
+
+.command-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.command-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #37352f;
+  margin-bottom: 2px;
+}
+
+.command-description {
+  font-size: 12px;
+  color: #9b9a97;
+}
+
+.command-empty {
+  padding: 16px;
+  text-align: center;
+  color: #9b9a97;
+  font-size: 13px;
+}
