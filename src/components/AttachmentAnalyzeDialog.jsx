@@ -10,6 +10,13 @@ function AttachmentAnalyzeDialog({
   onInsertImage,
   onSaveAsAttachment,
   currentNoteId,
+  // 新增的 props
+  onPreview,
+  onDelete,
+  onRename,
+  onDownload,
+  onInsertToNote,
+  onRefresh,
 }) {
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
@@ -20,6 +27,11 @@ function AttachmentAnalyzeDialog({
   const [resultType, setResultType] = useState('text'); // 'text' | 'image'
   const [errorMsg, setErrorMsg] = useState('');
   const resultRef = useRef(null);
+
+  // 附件操作状态管理
+  const [actionMenuOpen, setActionMenuOpen] = useState(null); // 当前打开的菜单（附件ID）
+  const [renamingId, setRenamingId] = useState(null); // 正在重命名的附件ID
+  const [renameValue, setRenameValue] = useState(''); // 重命名输入框的值
 
   // 对话框状态管理
   const [dialogState, setDialogState] = useState(() => {
@@ -488,273 +500,240 @@ function AttachmentAnalyzeDialog({
 
   return (
     <>
-      <div
-        className="analyze-overlay"
-        onClick={onClose}
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(12, 10, 9, 0.5)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10001,
-        }}
-      >
-        {/* 停靠预览 */}
-        {showDockPreview && (
-          <div
-            className={`analyze-dock-preview analyze-dock-preview-${showDockPreview}`}
-          />
-        )}
-
+      {/* 停靠预览 */}
+      {showDockPreview && (
         <div
-          className={`analyze-dialog ${dialogState.isDocked ? 'docked' : ''} ${dialogState.isDocked ? `docked-${dialogState.dockedSide}` : ''}`}
-          style={dialogStyle}
-          onClick={(e) => e.stopPropagation()}
+          className={`analyze-dock-preview analyze-dock-preview-${showDockPreview}`}
+        />
+      )}
+
+      <div
+        className={`analyze-dialog ${dialogState.isDocked ? 'docked' : ''} ${dialogState.isDocked ? `docked-${dialogState.dockedSide}` : ''}`}
+        style={dialogStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header - 可拖动 */}
+        <div
+          className="analyze-header"
+          onMouseDown={handleDragStart}
+          style={{
+            cursor: dialogState.isDragging ? 'grabbing' : 'grab',
+          }}
         >
-          {/* Header - 可拖动 */}
-          <div
-            className="analyze-header"
-            onMouseDown={handleDragStart}
-            style={{
-              cursor: dialogState.isDragging ? 'grabbing' : 'grab',
-            }}
-          >
-            <h2>附件分析</h2>
-            <div className="analyze-header-actions">
-              <button
-                className="analyze-minimize"
-                onClick={handleMinimize}
-                title="最小化"
-              >
-                −
-              </button>
-              <button className="analyze-close" onClick={onClose}>
-                ✕
-              </button>
-            </div>
+          <h2>附件分析</h2>
+          <div className="analyze-header-actions">
+            <button
+              className="analyze-minimize"
+              onClick={handleMinimize}
+              title="最小化"
+            >
+              −
+            </button>
+            <button className="analyze-close" onClick={onClose}>
+              ✕
+            </button>
           </div>
-
-          <div className="analyze-body">
-            {/* Left: file selection */}
-            <div className="analyze-left">
-              <div className="analyze-section-title">
-                <span>选择附件</span>
-                <button
-                  className="analyze-select-all"
-                  onClick={toggleSelectAll}
-                >
-                  {selectedIds.size === attachments.length
-                    ? '取消全选'
-                    : '全选'}
-                </button>
-              </div>
-              <div className="analyze-file-list">
-                {attachments.length === 0 ? (
-                  <div className="analyze-empty">暂无附件</div>
-                ) : (
-                  attachments.map((att) => (
-                    <label
-                      key={att.id}
-                      className={`analyze-file-item ${selectedIds.has(att.id) ? 'selected' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(att.id)}
-                        onChange={() => toggleSelect(att.id)}
-                      />
-                      <span className="analyze-file-icon">
-                        {getFileIcon(att.file_type)}
-                      </span>
-                      <div className="analyze-file-info">
-                        <span className="analyze-file-name">
-                          {att.file_name}
-                        </span>
-                        <span className="analyze-file-size">
-                          {formatFileSize(att.file_size)}
-                        </span>
-                      </div>
-                    </label>
-                  ))
-                )}
-              </div>
-
-              <div className="analyze-section-title">选择模型</div>
-              <select
-                className="analyze-model-select"
-                value={selectedModel?.id || ''}
-                onChange={(e) => {
-                  const m = models.find(
-                    (m) => m.id === parseInt(e.target.value)
-                  );
-                  setSelectedModel(m);
-                }}
-                disabled={isAnalyzing}
-              >
-                {models.length === 0 ? (
-                  <option value="">无可用文本模型</option>
-                ) : (
-                  models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.provider})
-                    </option>
-                  ))
-                )}
-              </select>
-
-              <div className="analyze-section-title">分析指令（可选）</div>
-              <textarea
-                className="analyze-prompt"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="请分析以下文件内容，给出总结和关键信息。"
-                rows={3}
-                disabled={isAnalyzing}
-              />
-
-              <button
-                className="analyze-btn"
-                onClick={handleAnalyze}
-                disabled={
-                  isAnalyzing || selectedIds.size === 0 || !selectedModel
-                }
-              >
-                {isAnalyzing
-                  ? '分析中...'
-                  : `分析 (${selectedIds.size} 个文件)`}
-              </button>
-            </div>
-
-            {/* Right: result */}
-            <div className="analyze-right">
-              <div className="analyze-result-header">
-                <span className="analyze-section-title">分析结果</span>
-                {result && (
-                  <div className="analyze-insert-actions">
-                    {resultType === 'image' ? (
-                      <>
-                        {onInsertImage && (
-                          <button
-                            className="analyze-insert-btn analyze-insert-all"
-                            onClick={() => onInsertImage(result)}
-                          >
-                            插入图片到笔记
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {onInsert && (
-                          <button
-                            className="analyze-insert-btn"
-                            onClick={() => {
-                              const sel = window.getSelection();
-                              const text = sel && sel.toString().trim();
-                              if (text) {
-                                onInsert(text);
-                              } else {
-                                window.alert(
-                                  '请先在分析结果中选中要插入的文本'
-                                );
-                              }
-                            }}
-                          >
-                            插入选中
-                          </button>
-                        )}
-                        {onInsert && (
-                          <button
-                            className="analyze-insert-btn analyze-insert-all"
-                            onClick={() => onInsert(result)}
-                          >
-                            插入全部
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {onSaveAsAttachment && currentNoteId && (
-                      <button
-                        className="analyze-insert-btn analyze-save-btn"
-                        onClick={handleSave}
-                      >
-                        💾 保存为附件
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="analyze-result" ref={resultRef}>
-                {errorMsg && <div className="analyze-error">{errorMsg}</div>}
-                {isAnalyzing && !result && (
-                  <div className="analyze-loading">正在分析中，请稍候...</div>
-                )}
-                {result ? (
-                  resultType === 'image' ? (
-                    <div className="analyze-result-image-wrap">
-                      <img
-                        src={result}
-                        alt="AI 生成图片"
-                        className="analyze-result-image"
-                      />
-                    </div>
-                  ) : (
-                    <div className="analyze-result-content">{result}</div>
-                  )
-                ) : (
-                  !isAnalyzing &&
-                  !errorMsg && (
-                    <div className="analyze-placeholder">
-                      选择附件并点击"分析"按钮查看结果
-                    </div>
-                  )
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 调整大小手柄 */}
-          {!dialogState.isDocked && (
-            <>
-              <div
-                className="resize-handle resize-handle-n"
-                onMouseDown={handleResizeStart('n')}
-              />
-              <div
-                className="resize-handle resize-handle-s"
-                onMouseDown={handleResizeStart('s')}
-              />
-              <div
-                className="resize-handle resize-handle-w"
-                onMouseDown={handleResizeStart('w')}
-              />
-              <div
-                className="resize-handle resize-handle-e"
-                onMouseDown={handleResizeStart('e')}
-              />
-              <div
-                className="resize-handle resize-handle-nw"
-                onMouseDown={handleResizeStart('nw')}
-              />
-              <div
-                className="resize-handle resize-handle-ne"
-                onMouseDown={handleResizeStart('ne')}
-              />
-              <div
-                className="resize-handle resize-handle-sw"
-                onMouseDown={handleResizeStart('sw')}
-              />
-              <div
-                className="resize-handle resize-handle-se"
-                onMouseDown={handleResizeStart('se')}
-              />
-            </>
-          )}
         </div>
+
+        <div className="analyze-body">
+          {/* Left: file selection */}
+          <div className="analyze-left">
+            <div className="analyze-section-title">
+              <span>选择附件</span>
+              <button className="analyze-select-all" onClick={toggleSelectAll}>
+                {selectedIds.size === attachments.length ? '取消全选' : '全选'}
+              </button>
+            </div>
+            <div className="analyze-file-list">
+              {attachments.length === 0 ? (
+                <div className="analyze-empty">暂无附件</div>
+              ) : (
+                attachments.map((att) => (
+                  <label
+                    key={att.id}
+                    className={`analyze-file-item ${selectedIds.has(att.id) ? 'selected' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(att.id)}
+                      onChange={() => toggleSelect(att.id)}
+                    />
+                    <span className="analyze-file-icon">
+                      {getFileIcon(att.file_type)}
+                    </span>
+                    <div className="analyze-file-info">
+                      <span className="analyze-file-name">{att.file_name}</span>
+                      <span className="analyze-file-size">
+                        {formatFileSize(att.file_size)}
+                      </span>
+                    </div>
+                  </label>
+                ))
+              )}
+            </div>
+
+            <div className="analyze-section-title">选择模型</div>
+            <select
+              className="analyze-model-select"
+              value={selectedModel?.id || ''}
+              onChange={(e) => {
+                const m = models.find((m) => m.id === parseInt(e.target.value));
+                setSelectedModel(m);
+              }}
+              disabled={isAnalyzing}
+            >
+              {models.length === 0 ? (
+                <option value="">无可用文本模型</option>
+              ) : (
+                models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.provider})
+                  </option>
+                ))
+              )}
+            </select>
+
+            <div className="analyze-section-title">分析指令（可选）</div>
+            <textarea
+              className="analyze-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="请分析以下文件内容，给出总结和关键信息。"
+              rows={3}
+              disabled={isAnalyzing}
+            />
+
+            <button
+              className="analyze-btn"
+              onClick={handleAnalyze}
+              disabled={isAnalyzing || selectedIds.size === 0 || !selectedModel}
+            >
+              {isAnalyzing ? '分析中...' : `分析 (${selectedIds.size} 个文件)`}
+            </button>
+          </div>
+
+          {/* Right: result */}
+          <div className="analyze-right">
+            <div className="analyze-result-header">
+              <span className="analyze-section-title">分析结果</span>
+              {result && (
+                <div className="analyze-insert-actions">
+                  {resultType === 'image' ? (
+                    <>
+                      {onInsertImage && (
+                        <button
+                          className="analyze-insert-btn analyze-insert-all"
+                          onClick={() => onInsertImage(result)}
+                        >
+                          插入图片到笔记
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {onInsert && (
+                        <button
+                          className="analyze-insert-btn"
+                          onClick={() => {
+                            const sel = window.getSelection();
+                            const text = sel && sel.toString().trim();
+                            if (text) {
+                              onInsert(text);
+                            } else {
+                              window.alert('请先在分析结果中选中要插入的文本');
+                            }
+                          }}
+                        >
+                          插入选中
+                        </button>
+                      )}
+                      {onInsert && (
+                        <button
+                          className="analyze-insert-btn analyze-insert-all"
+                          onClick={() => onInsert(result)}
+                        >
+                          插入全部
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {onSaveAsAttachment && currentNoteId && (
+                    <button
+                      className="analyze-insert-btn analyze-save-btn"
+                      onClick={handleSave}
+                    >
+                      💾 保存为附件
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="analyze-result" ref={resultRef}>
+              {errorMsg && <div className="analyze-error">{errorMsg}</div>}
+              {isAnalyzing && !result && (
+                <div className="analyze-loading">正在分析中，请稍候...</div>
+              )}
+              {result ? (
+                resultType === 'image' ? (
+                  <div className="analyze-result-image-wrap">
+                    <img
+                      src={result}
+                      alt="AI 生成图片"
+                      className="analyze-result-image"
+                    />
+                  </div>
+                ) : (
+                  <div className="analyze-result-content">{result}</div>
+                )
+              ) : (
+                !isAnalyzing &&
+                !errorMsg && (
+                  <div className="analyze-placeholder">
+                    选择附件并点击"分析"按钮查看结果
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 调整大小手柄 */}
+        {!dialogState.isDocked && (
+          <>
+            <div
+              className="resize-handle resize-handle-n"
+              onMouseDown={handleResizeStart('n')}
+            />
+            <div
+              className="resize-handle resize-handle-s"
+              onMouseDown={handleResizeStart('s')}
+            />
+            <div
+              className="resize-handle resize-handle-w"
+              onMouseDown={handleResizeStart('w')}
+            />
+            <div
+              className="resize-handle resize-handle-e"
+              onMouseDown={handleResizeStart('e')}
+            />
+            <div
+              className="resize-handle resize-handle-nw"
+              onMouseDown={handleResizeStart('nw')}
+            />
+            <div
+              className="resize-handle resize-handle-ne"
+              onMouseDown={handleResizeStart('ne')}
+            />
+            <div
+              className="resize-handle resize-handle-sw"
+              onMouseDown={handleResizeStart('sw')}
+            />
+            <div
+              className="resize-handle resize-handle-se"
+              onMouseDown={handleResizeStart('se')}
+            />
+          </>
+        )}
       </div>
     </>
   );
