@@ -473,6 +473,95 @@ function AttachmentAnalyzeDialog({
     }
   };
 
+  // 附件操作处理函数
+  const handleDelete = async (attachment) => {
+    if (window.confirm(`确定要删除附件 "${attachment.file_name}" 吗？`)) {
+      setActionMenuOpen(null);
+      await onDelete(attachment.id, attachment.file_path);
+      // 如果被删除的附件在选中列表中，移除它
+      if (selectedIds.has(attachment.id)) {
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(attachment.id);
+          return next;
+        });
+      }
+      if (onRefresh) {
+        onRefresh();
+      }
+    }
+  };
+
+  const startRename = (attachment) => {
+    setActionMenuOpen(null);
+    setRenamingId(attachment.id);
+    const nameWithoutExt = attachment.file_name.replace(/\.[^.]+$/, '');
+    setRenameValue(nameWithoutExt);
+  };
+
+  const confirmRename = async (attachment) => {
+    if (renameValue.trim()) {
+      const ext = attachment.file_name.match(/\.[^.]+$/)?.[0] || '';
+      await onRename(attachment.id, renameValue.trim() + ext);
+      if (onRefresh) {
+        onRefresh();
+      }
+    }
+    setRenamingId(null);
+    setRenameValue('');
+  };
+
+  const handleRenameKeyDown = (e, attachment) => {
+    if (e.key === 'Enter') {
+      confirmRename(attachment);
+    } else if (e.key === 'Escape') {
+      setRenamingId(null);
+      setRenameValue('');
+    }
+  };
+
+  const handlePreview = (attachment) => {
+    setActionMenuOpen(null);
+    onPreview(attachment);
+  };
+
+  const handleDownload = (attachment) => {
+    setActionMenuOpen(null);
+    onDownload(attachment);
+  };
+
+  const handleInsertToNote = (attachment) => {
+    setActionMenuOpen(null);
+    onInsertToNote(attachment);
+  };
+
+  const toggleActionMenu = (attachmentId) => {
+    setActionMenuOpen((prev) => (prev === attachmentId ? null : attachmentId));
+  };
+
+  // 点击外部关闭菜单
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (actionMenuOpen !== null) {
+        // 检查点击是否在菜单或按钮外部
+        const target = e.target;
+        const isMenuClick = target.closest('.analyze-action-menu');
+        const isButtonClick = target.closest('.analyze-action-btn');
+
+        if (!isMenuClick && !isButtonClick) {
+          setActionMenuOpen(null);
+        }
+      }
+    };
+
+    if (actionMenuOpen !== null) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [actionMenuOpen]);
+
   if (!isOpen) return null;
 
   // 最小化图标
