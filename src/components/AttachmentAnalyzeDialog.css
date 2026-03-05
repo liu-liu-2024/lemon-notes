@@ -8,7 +8,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(12, 10, 9, 0.5);
+  background-color: rgba(255, 0, 0, 0.8); /* 临时：明显的红色背景用于测试 */
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
