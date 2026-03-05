@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 10001; /* 提高 z-index，确保在其他对话框之上 */
   animation: analyzeOverlayIn 150ms var(--ease-out);
 }
 
@@ -549,7 +549,7 @@
   align-items: center;
   gap: 10px;
   transition: all 150ms;
-  z-index: 1000;
+  z-index: 10001;
   animation: minimizedIconIn 200ms ease-out;
 }
 
