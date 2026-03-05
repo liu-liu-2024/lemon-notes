@@ -11,6 +11,11 @@ function AttachmentAnalyzeDialog({
   onSaveAsAttachment,
   currentNoteId,
 }) {
+  console.log('AttachmentAnalyzeDialog 组件渲染，props:', {
+    isOpen,
+    attachments: attachments?.length,
+    currentNoteId,
+  });
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -461,7 +466,12 @@ function AttachmentAnalyzeDialog({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    console.log('AttachmentAnalyzeDialog: isOpen 为 false，不渲染');
+    return null;
+  }
+
+  console.log('AttachmentAnalyzeDialog: 准备渲染对话框，dialogState:', dialogState);
 
   // 最小化图标
   if (dialogState.isMinimized) {
