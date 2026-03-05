@@ -169,6 +169,82 @@ function AttachmentAnalyzeDialog({
     }
   }, [dialogState.isDragging, dialogState.dragOffset, dialogState.size.width]);
 
+  // 调整大小功能
+  const [resizeHandle, setResizeHandle] = useState(null);
+
+  const handleResizeStart = (handle) => (e) => {
+    e.stopPropagation();
+    setResizeHandle(handle);
+    setDialogState((prev) => ({
+      ...prev,
+      isResizing: true,
+      dragOffset: {
+        x: e.clientX,
+        y: e.clientY,
+      },
+    }));
+  };
+
+  const handleResizeMove = (e) => {
+    if (!dialogState.isResizing || !resizeHandle) return;
+
+    const deltaX = e.clientX - dialogState.dragOffset.x;
+    const deltaY = e.clientY - dialogState.dragOffset.y;
+
+    let newSize = { ...dialogState.size };
+    let newPosition = { ...dialogState.position };
+
+    // 根据手柄位置计算新尺寸
+    if (resizeHandle.includes('e')) {
+      newSize.width += deltaX;
+    }
+    if (resizeHandle.includes('w')) {
+      newSize.width -= deltaX;
+      newPosition.x += deltaX;
+    }
+    if (resizeHandle.includes('s')) {
+      newSize.height += deltaY;
+    }
+    if (resizeHandle.includes('n')) {
+      newSize.height -= deltaY;
+      newPosition.y += deltaY;
+    }
+
+    // 限制尺寸
+    const constrained = constrainSize(newSize.width, newSize.height);
+
+    setDialogState((prev) => ({
+      ...prev,
+      size: constrained,
+      position: newPosition,
+      dragOffset: {
+        x: e.clientX,
+        y: e.clientY,
+      },
+    }));
+  };
+
+  const handleResizeEnd = () => {
+    setDialogState((prev) => ({
+      ...prev,
+      isResizing: false,
+    }));
+    setResizeHandle(null);
+  };
+
+  // 调整大小事件监听
+  useEffect(() => {
+    if (dialogState.isResizing) {
+      window.addEventListener('mousemove', handleResizeMove);
+      window.addEventListener('mouseup', handleResizeEnd);
+
+      return () => {
+        window.removeEventListener('mousemove', handleResizeMove);
+        window.removeEventListener('mouseup', handleResizeEnd);
+      };
+    }
+  }, [dialogState.isResizing, resizeHandle, dialogState.dragOffset]);
+
   const toggleSelect = (id) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
