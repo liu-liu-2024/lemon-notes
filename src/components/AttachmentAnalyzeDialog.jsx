@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { aiModelService, apiKeyService } from '../services/dataService';
 import './AttachmentAnalyzeDialog.css';
 
@@ -110,23 +110,26 @@ function AttachmentAnalyzeDialog({
     }
   };
 
-  const handleDragMove = (e) => {
-    if (!dialogState.isDragging) return;
+  const handleDragMove = useCallback(
+    (e) => {
+      if (!dialogState.isDragging) return;
 
-    const newX = e.clientX - dialogState.dragOffset.x;
-    const newY = e.clientY - dialogState.dragOffset.y;
+      const newX = e.clientX - dialogState.dragOffset.x;
+      const newY = e.clientY - dialogState.dragOffset.y;
 
-    setDialogState((prev) => ({
-      ...prev,
-      position: { x: newX, y: newY },
-    }));
+      setDialogState((prev) => ({
+        ...prev,
+        position: { x: newX, y: newY },
+      }));
 
-    // 检查停靠区域
-    const dockZone = checkDockZone(newX, newY, dialogState.size.width);
-    setShowDockPreview(dockZone);
-  };
+      // 检查停靠区域
+      const dockZone = checkDockZone(newX, newY, dialogState.size.width);
+      setShowDockPreview(dockZone);
+    },
+    [dialogState.isDragging, dialogState.dragOffset, dialogState.size.width]
+  );
 
-  const handleDragEnd = () => {
+  const handleDragEnd = useCallback(() => {
     if (!dialogState.isDragging) return;
 
     const dockZone = showDockPreview;
@@ -154,7 +157,7 @@ function AttachmentAnalyzeDialog({
     }
 
     setShowDockPreview(null);
-  };
+  }, [dialogState.isDragging, showDockPreview]);
 
   // 拖动事件监听
   useEffect(() => {
@@ -167,7 +170,7 @@ function AttachmentAnalyzeDialog({
         window.removeEventListener('mouseup', handleDragEnd);
       };
     }
-  }, [dialogState.isDragging, dialogState.dragOffset, dialogState.size.width]);
+  }, [dialogState.isDragging, handleDragMove, handleDragEnd]);
 
   // 调整大小功能
   const [resizeHandle, setResizeHandle] = useState(null);
@@ -185,52 +188,61 @@ function AttachmentAnalyzeDialog({
     }));
   };
 
-  const handleResizeMove = (e) => {
-    if (!dialogState.isResizing || !resizeHandle) return;
+  const handleResizeMove = useCallback(
+    (e) => {
+      if (!dialogState.isResizing || !resizeHandle) return;
 
-    const deltaX = e.clientX - dialogState.dragOffset.x;
-    const deltaY = e.clientY - dialogState.dragOffset.y;
+      const deltaX = e.clientX - dialogState.dragOffset.x;
+      const deltaY = e.clientY - dialogState.dragOffset.y;
 
-    let newSize = { ...dialogState.size };
-    let newPosition = { ...dialogState.position };
+      let newSize = { ...dialogState.size };
+      let newPosition = { ...dialogState.position };
 
-    // 根据手柄位置计算新尺寸
-    if (resizeHandle.includes('e')) {
-      newSize.width += deltaX;
-    }
-    if (resizeHandle.includes('w')) {
-      newSize.width -= deltaX;
-      newPosition.x += deltaX;
-    }
-    if (resizeHandle.includes('s')) {
-      newSize.height += deltaY;
-    }
-    if (resizeHandle.includes('n')) {
-      newSize.height -= deltaY;
-      newPosition.y += deltaY;
-    }
+      // 根据手柄位置计算新尺寸
+      if (resizeHandle.includes('e')) {
+        newSize.width += deltaX;
+      }
+      if (resizeHandle.includes('w')) {
+        newSize.width -= deltaX;
+        newPosition.x += deltaX;
+      }
+      if (resizeHandle.includes('s')) {
+        newSize.height += deltaY;
+      }
+      if (resizeHandle.includes('n')) {
+        newSize.height -= deltaY;
+        newPosition.y += deltaY;
+      }
 
-    // 限制尺寸
-    const constrained = constrainSize(newSize.width, newSize.height);
+      // 限制尺寸
+      const constrained = constrainSize(newSize.width, newSize.height);
 
-    setDialogState((prev) => ({
-      ...prev,
-      size: constrained,
-      position: newPosition,
-      dragOffset: {
-        x: e.clientX,
-        y: e.clientY,
-      },
-    }));
-  };
+      setDialogState((prev) => ({
+        ...prev,
+        size: constrained,
+        position: newPosition,
+        dragOffset: {
+          x: e.clientX,
+          y: e.clientY,
+        },
+      }));
+    },
+    [
+      dialogState.isResizing,
+      dialogState.dragOffset,
+      dialogState.size,
+      dialogState.position,
+      resizeHandle,
+    ]
+  );
 
-  const handleResizeEnd = () => {
+  const handleResizeEnd = useCallback(() => {
     setDialogState((prev) => ({
       ...prev,
       isResizing: false,
     }));
     setResizeHandle(null);
-  };
+  }, []);
 
   // 调整大小事件监听
   useEffect(() => {
@@ -243,7 +255,7 @@ function AttachmentAnalyzeDialog({
         window.removeEventListener('mouseup', handleResizeEnd);
       };
     }
-  }, [dialogState.isResizing, resizeHandle, dialogState.dragOffset]);
+  }, [dialogState.isResizing, handleResizeMove, handleResizeEnd]);
 
   // 最小化功能
   const handleMinimize = () => {
