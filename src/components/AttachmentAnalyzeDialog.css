@@ -1,5 +1,5 @@
 /* ============================================
-   AttachmentAnalyzeDialog — File Analysis Modal
+   AttachmentAnalyzeDialog — 可停靠对话框
    ============================================ */
 
 .analyze-overlay {
@@ -8,8 +8,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(12, 10, 9, 0.4);
-  backdrop-filter: blur(4px);
+  background-color: rgba(12, 10, 9, 0.5);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,15 +28,17 @@
 
 .analyze-dialog {
   background: var(--surface-primary);
-  border-radius: var(--radius-xl);
-  max-width: 920px;
-  width: 92%;
-  max-height: 85vh;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-overlay);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.05),
+    0 10px 40px rgba(0, 0, 0, 0.15),
+    0 20px 60px rgba(0, 0, 0, 0.1);
   animation: analyzeDialogIn 250ms var(--ease-out);
   border: 1px solid var(--border-light);
+  overflow: hidden;
+  user-select: none;
 }
 
 @keyframes analyzeDialogIn {
@@ -48,6 +50,24 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+}
+
+/* 停靠状态 */
+.analyze-dialog.docked {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+.analyze-dialog.docked-left {
+  border-left: none;
+  border-top: none;
+  border-bottom: none;
+}
+
+.analyze-dialog.docked-right {
+  border-right: none;
+  border-top: none;
+  border-bottom: none;
 }
 
 /* — Header — */
