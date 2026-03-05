@@ -490,7 +490,23 @@ function AttachmentAnalyzeDialog({
 
   return (
     <>
-      <div className="analyze-overlay" onClick={onClose}>
+      <div
+        className="analyze-overlay"
+        onClick={onClose}
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(12, 10, 9, 0.5)',
+          backdropFilter: 'blur(8px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 10001,
+        }}
+      >
         {/* 停靠预览 */}
         {showDockPreview && (
           <div
