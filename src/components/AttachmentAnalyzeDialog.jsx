@@ -11,11 +11,6 @@ function AttachmentAnalyzeDialog({
   onSaveAsAttachment,
   currentNoteId,
 }) {
-  console.log('AttachmentAnalyzeDialog 组件渲染，props:', {
-    isOpen,
-    attachments: attachments?.length,
-    currentNoteId,
-  });
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -466,12 +461,7 @@ function AttachmentAnalyzeDialog({
     }
   };
 
-  if (!isOpen) {
-    console.log('AttachmentAnalyzeDialog: isOpen 为 false，不渲染');
-    return null;
-  }
-
-  console.log('AttachmentAnalyzeDialog: 准备渲染对话框，dialogState:', dialogState);
+  if (!isOpen) return null;
 
   // 最小化图标
   if (dialogState.isMinimized) {
@@ -498,30 +488,7 @@ function AttachmentAnalyzeDialog({
 
   return (
     <>
-      <div
-        className="analyze-overlay"
-        onClick={onClose}
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(255, 0, 0, 0.9)',
-          zIndex: 99999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <div style={{
-          color: 'white',
-          fontSize: '48px',
-          fontWeight: 'bold',
-          textAlign: 'center',
-        }}>
-          测试：如果你看到这个，说明对话框正在渲染！
-        </div>
+      <div className="analyze-overlay" onClick={onClose}>
         {/* 停靠预览 */}
         {showDockPreview && (
           <div

@@ -8,12 +8,12 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(255, 0, 0, 0.8); /* 临时：明显的红色背景用于测试 */
+  background-color: rgba(12, 10, 9, 0.5);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10001; /* 提高 z-index，确保在其他对话框之上 */
+  z-index: 10001;
   animation: analyzeOverlayIn 150ms var(--ease-out);
 }
 

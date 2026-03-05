@@ -387,10 +387,7 @@ function App() {
           onAttachmentInsert={handleAttachmentInsert}
           onAttachmentPreview={handleAttachmentPreview}
           onAttachmentDownload={handleAttachmentDownload}
-          onAttachmentAnalyze={() => {
-            alert('分析按钮被点击了！');
-            setShowAnalyzeDialog(true);
-          }}
+          onAttachmentAnalyze={() => setShowAnalyzeDialog(true)}
           onScreenshot={handleOpenScreenshot}
         />
         <AIPanel
