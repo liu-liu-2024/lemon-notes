@@ -638,25 +638,95 @@ function AttachmentAnalyzeDialog({
                 <div className="analyze-empty">暂无附件</div>
               ) : (
                 attachments.map((att) => (
-                  <label
+                  <div
                     key={att.id}
                     className={`analyze-file-item ${selectedIds.has(att.id) ? 'selected' : ''}`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(att.id)}
-                      onChange={() => toggleSelect(att.id)}
-                    />
-                    <span className="analyze-file-icon">
-                      {getFileIcon(att.file_type)}
-                    </span>
-                    <div className="analyze-file-info">
-                      <span className="analyze-file-name">{att.file_name}</span>
-                      <span className="analyze-file-size">
-                        {formatFileSize(att.file_size)}
+                    <label className="analyze-file-item-main">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(att.id)}
+                        onChange={() => toggleSelect(att.id)}
+                      />
+                      <span className="analyze-file-icon">
+                        {getFileIcon(att.file_type)}
                       </span>
-                    </div>
-                  </label>
+                      <div className="analyze-file-info">
+                        {renamingId === att.id ? (
+                          <input
+                            className="analyze-rename-input"
+                            value={renameValue}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            onBlur={() => confirmRename(att)}
+                            onKeyDown={(e) => handleRenameKeyDown(e, att)}
+                            autoFocus
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        ) : (
+                          <span className="analyze-file-name">
+                            {att.file_name}
+                          </span>
+                        )}
+                        <span className="analyze-file-size">
+                          {formatFileSize(att.file_size)}
+                        </span>
+                      </div>
+                    </label>
+
+                    {/* 更多操作按钮 */}
+                    <button
+                      className="analyze-action-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleActionMenu(att.id);
+                      }}
+                      title="更多操作"
+                    >
+                      ⋯
+                    </button>
+
+                    {/* 下拉菜单 */}
+                    {actionMenuOpen === att.id && (
+                      <div className="analyze-action-menu">
+                        <button
+                          className="analyze-action-menu-item"
+                          onClick={() => handlePreview(att)}
+                        >
+                          <span className="analyze-action-icon">👁️</span>
+                          <span>预览</span>
+                        </button>
+                        <button
+                          className="analyze-action-menu-item"
+                          onClick={() => handleInsertToNote(att)}
+                        >
+                          <span className="analyze-action-icon">📥</span>
+                          <span>插入到笔记</span>
+                        </button>
+                        <button
+                          className="analyze-action-menu-item"
+                          onClick={() => handleDownload(att)}
+                        >
+                          <span className="analyze-action-icon">⬇️</span>
+                          <span>下载</span>
+                        </button>
+                        <button
+                          className="analyze-action-menu-item"
+                          onClick={() => startRename(att)}
+                        >
+                          <span className="analyze-action-icon">✏️</span>
+                          <span>重命名</span>
+                        </button>
+                        <div className="analyze-action-menu-divider"></div>
+                        <button
+                          className="analyze-action-menu-item analyze-action-menu-item-danger"
+                          onClick={() => handleDelete(att)}
+                        >
+                          <span className="analyze-action-icon">🗑️</span>
+                          <span>删除</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))
               )}
             </div>
