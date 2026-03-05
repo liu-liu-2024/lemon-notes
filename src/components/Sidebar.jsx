@@ -30,6 +30,7 @@ function Sidebar({
 
   const handleCreate = async () => {
     if (newThemeName.trim()) {
+      console.log('创建主题:', newThemeName.trim());
       await onThemeCreate(newThemeName.trim());
       setNewThemeName('');
       setIsCreating(false);
@@ -37,19 +38,26 @@ function Sidebar({
   };
 
   const handleUpdate = async (id) => {
+    console.log('handleUpdate 被调用:', id, editingName);
     if (editingName.trim()) {
+      console.log('更新主题:', id, editingName.trim());
       await onThemeUpdate(id, editingName.trim());
       setEditingId(null);
       setEditingName('');
+      console.log('更新完成');
+    } else {
+      console.log('主题名称为空，取消更新');
     }
   };
 
   const startEdit = (theme) => {
+    console.log('开始编辑主题:', theme);
     setEditingId(theme.id);
     setEditingName(theme.name);
   };
 
   const handleToggleExpand = (theme) => {
+    console.log('切换展开状态:', theme);
     if (expandedThemeId === theme.id) {
       setExpandedThemeId(null);
     } else {
@@ -78,7 +86,10 @@ function Sidebar({
       </div>
 
       <div className="sidebar-actions">
-        <button className="btn-new" onClick={() => setIsCreating(true)}>
+        <button className="btn-new" onClick={() => {
+          console.log('点击了新建主题按钮');
+          setIsCreating(true);
+        }}>
           + 新建主题
         </button>
       </div>
@@ -122,16 +133,27 @@ function Sidebar({
                       type="text"
                       className="theme-input"
                       value={editingName}
-                      onChange={(e) => setEditingName(e.target.value)}
-                      onKeyPress={(e) =>
-                        e.key === 'Enter' && handleUpdate(theme.id)
-                      }
+                      onChange={(e) => {
+                        console.log('输入框内容变化:', e.target.value);
+                        setEditingName(e.target.value);
+                      }}
+                      onKeyPress={(e) => {
+                        console.log('按键:', e.key);
+                        if (e.key === 'Enter') {
+                          handleUpdate(theme.id);
+                        }
+                      }}
                       autoFocus
+                      placeholder="输入主题名称"
                     />
                     <div className="theme-input-actions">
-                      <button onClick={() => handleUpdate(theme.id)}>✓</button>
+                      <button onClick={() => {
+                        console.log('点击确认按钮');
+                        handleUpdate(theme.id);
+                      }}>✓</button>
                       <button
                         onClick={() => {
+                          console.log('点击取消按钮');
                           setEditingId(null);
                           setEditingName('');
                         }}
@@ -160,6 +182,7 @@ function Sidebar({
                       <button
                         className="btn-icon"
                         onClick={(e) => {
+                          console.log('🔴 点击了编辑按钮', theme);
                           e.stopPropagation();
                           startEdit(theme);
                         }}
@@ -170,6 +193,7 @@ function Sidebar({
                       <button
                         className="btn-icon"
                         onClick={(e) => {
+                          console.log('🔴 点击了删除按钮', theme);
                           e.stopPropagation();
                           if (
                             window.confirm(`确定删除主题"${theme.name}"吗？`)

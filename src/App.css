@@ -1,5 +1,6 @@
 /* ============================================
    App — Main Layout Shell
+   Modern Editorial Aesthetic
    ============================================ */
 
 .app {
@@ -7,45 +8,82 @@
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  background-color: var(--surface-primary);
+  background: linear-gradient(135deg, #fafaf8 0%, #ffffff 100%);
+  position: relative;
+}
+
+/* Ambient background effect */
+.app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 10% 20%, rgba(255, 199, 0, 0.04) 0%, transparent 50%),
+    radial-gradient(circle at 90% 80%, rgba(124, 58, 237, 0.03) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* — App Header — */
 .app-header {
-  height: 48px;
-  background-color: var(--surface-primary);
+  height: 56px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(250, 250, 248, 0.9) 100%);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 20px;
-  gap: 12px;
+  padding: 0 24px;
+  gap: 14px;
   flex-shrink: 0;
   position: relative;
   z-index: 10;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .btn-model-manager {
-  padding: 6px 14px;
-  background-color: var(--surface-secondary);
-  color: var(--ink-600);
+  padding: 8px 16px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(245, 244, 241, 0.8) 100%);
+  color: var(--ink-700);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  font-weight: 500;
+  border-radius: var(--radius-lg);
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-out);
+  transition: all var(--duration-normal) var(--ease-smooth);
   display: flex;
   align-items: center;
-  gap: 6px;
-  letter-spacing: -0.01em;
+  gap: 7px;
+  letter-spacing: -0.012em;
+  box-shadow: var(--shadow-xs);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-model-manager::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, transparent 100%);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.btn-model-manager:hover::before {
+  opacity: 1;
 }
 
 .btn-model-manager:hover {
-  background-color: var(--surface-tertiary);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(242, 241, 238, 1) 100%);
   border-color: var(--border-strong);
-  color: var(--ink-800);
-  box-shadow: var(--shadow-xs);
+  color: var(--ink-900);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 
 /* — Content Area — */

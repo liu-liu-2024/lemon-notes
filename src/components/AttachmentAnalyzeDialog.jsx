@@ -22,18 +22,23 @@ function AttachmentAnalyzeDialog({
   const resultRef = useRef(null);
 
   // 对话框状态管理
-  const [dialogState, setDialogState] = useState({
-    position: {
-      x: window.innerWidth / 2 - 460,
-      y: window.innerHeight / 2 - 300,
-    },
-    size: { width: 920, height: 600 },
-    isDocked: false,
-    dockedSide: null,
-    isMinimized: false,
-    isDragging: false,
-    isResizing: false,
-    dragOffset: { x: 0, y: 0 },
+  const [dialogState, setDialogState] = useState(() => {
+    // 计算居中位置，确保不超出屏幕
+    const width = 920;
+    const height = 600;
+    const x = Math.max(0, (window.innerWidth - width) / 2);
+    const y = Math.max(0, (window.innerHeight - height) / 2);
+
+    return {
+      position: { x, y },
+      size: { width, height },
+      isDocked: false,
+      dockedSide: null,
+      isMinimized: false,
+      isDragging: false,
+      isResizing: false,
+      dragOffset: { x: 0, y: 0 },
+    };
   });
 
   const [showDockPreview, setShowDockPreview] = useState(null);
@@ -457,12 +462,6 @@ function AttachmentAnalyzeDialog({
   };
 
   if (!isOpen) return null;
-
-  console.log('AttachmentAnalyzeDialog render:', {
-    isOpen,
-    dialogState,
-    attachments: attachments?.length,
-  });
 
   // 最小化图标
   if (dialogState.isMinimized) {

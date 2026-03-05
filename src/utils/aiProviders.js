@@ -267,7 +267,7 @@ export const AI_PROVIDERS = {
     name: 'Packycode',
     icon: '📦',
     color: '#f59e0b',
-    endpoint: 'https://www.packyapi.com/v1/chat/completions',
+    endpoint: 'https://www.packyapi.com/v1',
     models: [
       {
         id: 'gpt-4-turbo',

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { aiModelService, apiKeyService } from '../services/dataService';
+import AIDetachedDialog from './AIDetachedDialog';
 import './AIPanel.css';
 
 function AIPanel({
@@ -24,6 +25,7 @@ function AIPanel({
   const [lastFailedText, setLastFailedText] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const [referenceImage, setReferenceImage] = useState(null);
+  const [showDetachedDialog, setShowDetachedDialog] = useState(false);
   const messagesEndRef = useRef(null);
   const selectedModelIdRef = useRef(null);
   const referenceImageInputRef = useRef(null);
@@ -381,10 +383,15 @@ function AIPanel({
     }
   };
 
+  const handleDetach = () => {
+    setShowDetachedDialog(true);
+  };
+
   if (!isVisible) return null;
 
   return (
-    <div className="ai-panel">
+    <>
+      <div className="ai-panel">
       <div className="ai-panel-header">
         <h3>AI 对话</h3>
         <div className="header-actions">
@@ -398,6 +405,13 @@ function AIPanel({
               使用笔记上下文
             </label>
           )}
+          <button
+            className="btn-icon"
+            onClick={handleDetach}
+            title="脱离主界面"
+          >
+            ⛶
+          </button>
           <button
             className="btn-icon"
             onClick={handleClearChat}
@@ -625,7 +639,19 @@ function AIPanel({
         </div>
       </div>
     </div>
-  );
+
+    <AIDetachedDialog
+      isOpen={showDetachedDialog}
+      onClose={() => setShowDetachedDialog(false)}
+      initialMessages={messages}
+      initialModel={selectedModel}
+      noteContent={noteContent}
+      onInsert={onInsert}
+      onSaveAsAttachment={onSaveAsAttachment}
+      currentNoteId={currentNoteId}
+    />
+  </>
+);
 }
 
 export default AIPanel;

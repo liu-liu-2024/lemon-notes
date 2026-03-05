@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>柠檬应用 - 完整诊断与修复</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      padding: 20px;
+      background: linear-gradient(135deg, #fafaf8 0%, #ffffff 100%);
+      min-height: 100vh;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { color: #1a1918; margin-bottom: 30px; font-size: 28px; }
+    .card {
+      background: white;
+      padding: 24px;
+      margin: 20px 0;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(26, 25, 24, 0.08);
+    }
+    .card h2 {
+      color: #2a2826;
+      margin-bottom: 16px;
+      font-size: 18px;
+      border-bottom: 2px solid #ffc700;
+      padding-bottom: 8px;
+    }
+    .status {
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+    .status.success { background: #d1fae5; color: #047857; }
+    .status.warning { background: #fef3c7; color: #92400e; }
+    .status.error { background: #fee2e2; color: #991b1b; }
+    .status.info { background: #ede9fe; color: #5b21b6; }
+    button {
+      background: linear-gradient(135deg, #ffc700 0%, #e6b300 100%);
+      color: #1a1918;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      margin: 8px 8px 8px 0;
+      transition: all 0.28s;
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(255, 199, 0, 0.35); }
+    button.secondary {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(245, 244, 241, 0.8) 100%);
+      border: 1px solid #e3e1dd;
+    }
+    button.danger {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      color: white;
+    }
+    pre {
+      background: #f5f4f1;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.6;
+      border: 1px solid #e3e1dd;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .test-section {
+      background: #fafaf8;
+      padding: 16px;
+      border-radius: 10px;
+      margin: 12px 0;
+    }
+    .test-result {
+      margin: 8px 0;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .test-result.pass { background: #d1fae5; color: #047857; }
+    .test-result.fail { background: #fee2e2; color: #991b1b; }
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #e3e1dd;
+      border-radius: 8px;
+      font-size: 14px;
+      margin: 8px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🍋 柠檬应用 - 完整诊断与修复工具</h1>
+
+    <div class="card">
+      <h2>快速操作</h2>
+      <button onclick="runFullDiagnosis()">🔍 完整诊断</button>
+      <button onclick="testAllFunctions()" class="secondary">🧪 测试所有功能</button>
+      <button onclick="exportData()" class="secondary">💾 导出数据备份</button>
+      <button onclick="showImportDialog()" class="secondary">📥 导入数据</button>
+      <button onclick="clearAllData()" class="danger">🗑️ 清空所有数据</button>
+    </div>
+
+    <div class="card">
+      <h2>诊断结果</h2>
+      <div id="diagnosis-output">
+        <div class="status info">点击"完整诊断"开始...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>功能测试</h2>
+      <div id="test-output">
+        <div class="status info">点击"测试所有功能"开始...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>数据详情</h2>
+      <div id="data-output">
+        <div class="status info">等待诊断...</div>
+      </div>
+    </div>
+
+    <div class="card" id="import-section" style="display: none;">
+      <h2>导入数据</h2>
+      <input type="file" id="import-file" accept=".json">
+      <button onclick="importData()">导入</button>
+      <button onclick="hideImportDialog()" class="secondary">取消</button>
+      <div id="import-output"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script>
+    const themeStore = localforage.createInstance({ name: 'lemon', storeName: 'themes' });
+    const noteStore = localforage.createInstance({ name: 'lemon', storeName: 'notes' });
+
+    let currentData = { themes: [], notes: [] };
+
+    async function runFullDiagnosis() {
+      const output = document.getElementById('diagnosis-output');
+      output.innerHTML = '<div class="status info">正在诊断...</div>';
+
+      try {
+        const themes = await themeStore.getItem('all') || [];
+        const notes = await noteStore.getItem('all') || [];
+        currentData = { themes, notes };
+
+        let html = '<h3>数据库状态</h3>';
+
+        // 检查主题
+        if (themes.length === 0) {
+          html += '<div class="status warning">⚠️ 没有主题数据</div>';
+        } else {
+          html += `<div class="status success">✅ 找到 ${themes.length} 个主题</div>`;
+        }
+
+        // 检查笔记
+        if (notes.length === 0) {
+          html += '<div class="status warning">⚠️ 没有笔记数据</div>';
+        } else {
+          html += `<div class="status success">✅ 找到 ${notes.length} 篇笔记</div>`;
+        }
+
+        // 检查数据完整性
+        const invalidThemes = themes.filter(t => !t.id || !t.name);
+        const invalidNotes = notes.filter(n => !n.id || !n.theme_id);
+
+        if (invalidThemes.length > 0) {
+          html += `<div class="status error">❌ 发现 ${invalidThemes.length} 个无效主题</div>`;
+        }
+
+        if (invalidNotes.length > 0) {
+          html += `<div class="status error">❌ 发现 ${invalidNotes.length} 篇无效笔记</div>`;
+        }
+
+        // 检查孤立笔记
+        const orphanNotes = notes.filter(note => !themes.find(t => t.id === note.theme_id));
+        if (orphanNotes.length > 0) {
+          html += `<div class="status warning">⚠️ 发现 ${orphanNotes.length} 篇孤立笔记（主题已删除）</div>`;
+        }
+
+        if (invalidThemes.length === 0 && invalidNotes.length === 0 && orphanNotes.length === 0) {
+          html += '<div class="status success">✅ 数据完整性检查通过</div>';
+        }
+
+        output.innerHTML = html;
+        displayData();
+
+      } catch (error) {
+        output.innerHTML = `<div class="status error">❌ 诊断失败: ${error.message}</div>`;
+        console.error('诊断失败:', error);
+      }
+    }
+
+    async function testAllFunctions() {
+      const output = document.getElementById('test-output');
+      output.innerHTML = '<div class="status info">正在测试所有功能...</div>';
+
+      const results = [];
+
+      try {
+        // 测试 1: 创建主题
+        const testTheme = {
+          id: Date.now(),
+          name: '测试主题_' + Date.now(),
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+
+        const themes = await themeStore.getItem('all') || [];
+        themes.push(testTheme);
+        await themeStore.setItem('all', themes);
+        results.push({ name: '创建主题', pass: true });
+
+        // 测试 2: 读取主题
+        const readThemes = await themeStore.getItem('all');
+        const found = readThemes.find(t => t.id === testTheme.id);
+        results.push({ name: '读取主题', pass: !!found });
+
+        // 测试 3: 更新主题
+        const updatedThemes = readThemes.map(t =>
+          t.id === testTheme.id ? { ...t, name: '更新后的主题' } : t
+        );
+        await themeStore.setItem('all', updatedThemes);
+        const afterUpdate = await themeStore.getItem('all');
+        const updated = afterUpdate.find(t => t.id === testTheme.id);
+        results.push({ name: '更新主题', pass: updated && updated.name === '更新后的主题' });
+
+        // 测试 4: 创建笔记
+        const testNote = {
+          id: Date.now() + 1,
+          theme_id: testTheme.id,
+          title: '测试笔记',
+          content: '这是测试内容',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+
+        const notes = await noteStore.getItem('all') || [];
+        notes.push(testNote);
+        await noteStore.setItem('all', notes);
+        results.push({ name: '创建笔记', pass: true });
+
+        // 测试 5: 删除笔记
+        const notesAfterCreate = await noteStore.getItem('all');
+        const filteredNotes = notesAfterCreate.filter(n => n.id !== testNote.id);
+        await noteStore.setItem('all', filteredNotes);
+        const notesAfterDelete = await noteStore.getItem('all');
+        results.push({ name: '删除笔记', pass: !notesAfterDelete.find(n => n.id === testNote.id) });
+
+        // 测试 6: 删除主题
+        const themesBeforeDelete = await themeStore.getItem('all');
+        const filteredThemes = themesBeforeDelete.filter(t => t.id !== testTheme.id);
+        await themeStore.setItem('all', filteredThemes);
+        const themesAfterDelete = await themeStore.getItem('all');
+        results.push({ name: '删除主题', pass: !themesAfterDelete.find(t => t.id === testTheme.id) });
+
+        // 显示结果
+        let html = '<div class="test-section">';
+        results.forEach(result => {
+          html += `<div class="test-result ${result.pass ? 'pass' : 'fail'}">
+            ${result.pass ? '✅' : '❌'} ${result.name}: ${result.pass ? '通过' : '失败'}
+          </div>`;
+        });
+        html += '</div>';
+
+        const allPassed = results.every(r => r.pass);
+        if (allPassed) {
+          html += '<div class="status success">✅ 所有功能测试通过！</div>';
+        } else {
+          html += '<div class="status error">❌ 部分功能测试失败</div>';
+        }
+
+        output.innerHTML = html;
+
+      } catch (error) {
+        output.innerHTML = `<div class="status error">❌ 测试失败: ${error.message}</div>`;
+        console.error('测试失败:', error);
+      }
+    }
+
+    function displayData() {
+      const output = document.getElementById('data-output');
+      const { themes, notes } = currentData;
+
+      let html = '';
+
+      if (themes.length > 0) {
+        html += '<h3>主题列表</h3>';
+        themes.forEach(theme => {
+          const themeNotes = notes.filter(n => n.theme_id === theme.id);
+          html += `
+            <div style="background: #fafaf8; padding: 12px; margin: 8px 0; border-radius: 8px;">
+              <strong>📁 ${theme.name}</strong> (ID: ${theme.id})
+              <div style="font-size: 12px; color: #6f6b66; margin-top: 4px;">
+                笔记数: ${themeNotes.length} | 创建时间: ${new Date(theme.created_at).toLocaleString('zh-CN')}
+              </div>
+              ${themeNotes.length > 0 ? `
+                <div style="margin-left: 20px; margin-top: 8px;">
+                  ${themeNotes.map(note => `
+                    <div style="background: white; padding: 8px; margin: 4px 0; border-radius: 6px; font-size: 13px;">
+                      📝 ${note.title || '无标题'} (ID: ${note.id})
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        });
+      }
+
+      if (themes.length === 0 && notes.length === 0) {
+        html = '<div class="status info">暂无数据</div>';
+      }
+
+      output.innerHTML = html;
+    }
+
+    async function exportData() {
+      try {
+        const themes = await themeStore.getItem('all') || [];
+        const notes = await noteStore.getItem('all') || [];
+
+        const data = {
+          version: '1.0',
+          exportTime: new Date().toISOString(),
+          themes,
+          notes
+        };
+
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lemon-backup-${Date.now()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        alert('数据已导出！');
+      } catch (error) {
+        alert('导出失败: ' + error.message);
+      }
+    }
+
+    function showImportDialog() {
+      document.getElementById('import-section').style.display = 'block';
+    }
+
+    function hideImportDialog() {
+      document.getElementById('import-section').style.display = 'none';
+    }
+
+    async function importData() {
+      const fileInput = document.getElementById('import-file');
+      const output = document.getElementById('import-output');
+
+      if (!fileInput.files[0]) {
+        output.innerHTML = '<div class="status error">请选择文件</div>';
+        return;
+      }
+
+      try {
+        const file = fileInput.files[0];
+        const text = await file.text();
+        const data = JSON.parse(text);
+
+        if (!data.themes || !data.notes) {
+          throw new Error('无效的备份文件格式');
+        }
+
+        await themeStore.setItem('all', data.themes);
+        await noteStore.setItem('all', data.notes);
+
+        output.innerHTML = `<div class="status success">✅ 成功导入 ${data.themes.length} 个主题和 ${data.notes.length} 篇笔记</div>`;
+
+        setTimeout(() => {
+          hideImportDialog();
+          runFullDiagnosis();
+        }, 2000);
+
+      } catch (error) {
+        output.innerHTML = `<div class="status error">❌ 导入失败: ${error.message}</div>`;
+      }
+    }
+
+    async function clearAllData() {
+      if (!confirm('确定要清空所有数据吗？此操作不可恢复！\n\n建议先导出备份。')) {
+        return;
+      }
+
+      if (!confirm('最后确认：真的要删除所有主题和笔记吗？')) {
+        return;
+      }
+
+      try {
+        await themeStore.clear();
+        await noteStore.clear();
+        alert('所有数据已清空');
+        runFullDiagnosis();
+      } catch (error) {
+        alert('清空失败: ' + error.message);
+      }
+    }
+
+    // 页面加载时自动诊断
+    window.onload = runFullDiagnosis;
+  </script>
+</body>
+</html>

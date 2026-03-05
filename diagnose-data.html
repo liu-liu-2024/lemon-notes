@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>柠檬数据诊断</title>
+  <style>
+    body {
+      font-family: 'PingFang SC', sans-serif;
+      padding: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+      background: #f5f5f5;
+    }
+    h1 {
+      color: #333;
+    }
+    .section {
+      background: white;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .section h2 {
+      margin-top: 0;
+      color: #666;
+      border-bottom: 2px solid #ffc700;
+      padding-bottom: 10px;
+    }
+    pre {
+      background: #f8f8f8;
+      padding: 15px;
+      border-radius: 4px;
+      overflow-x: auto;
+      border: 1px solid #ddd;
+    }
+    button {
+      background: #ffc700;
+      color: #333;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-right: 10px;
+    }
+    button:hover {
+      background: #e6b300;
+    }
+    .error {
+      color: #dc2626;
+      background: #fee2e2;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+    }
+    .success {
+      color: #059669;
+      background: #d1fae5;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>🍋 柠檬数据诊断工具</h1>
+
+  <div class="section">
+    <h2>操作</h2>
+    <button onclick="loadData()">刷新数据</button>
+    <button onclick="clearAll()">清空所有数据（危险）</button>
+  </div>
+
+  <div class="section">
+    <h2>主题数据</h2>
+    <div id="themes-output">点击"刷新数据"加载...</div>
+  </div>
+
+  <div class="section">
+    <h2>笔记数据</h2>
+    <div id="notes-output">点击"刷新数据"加载...</div>
+  </div>
+
+  <div class="section">
+    <h2>AI 模型数据</h2>
+    <div id="models-output">点击"刷新数据"加载...</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script>
+    const themeStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'themes'
+    });
+
+    const noteStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'notes'
+    });
+
+    const aiModelStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'ai_models'
+    });
+
+    async function loadData() {
+      try {
+        // 加载主题
+        const themes = await themeStore.getItem('all') || [];
+        document.getElementById('themes-output').innerHTML = `
+          <div class="success">找到 ${themes.length} 个主题</div>
+          <pre>${JSON.stringify(themes, null, 2)}</pre>
+        `;
+
+        // 加载笔记
+        const notes = await noteStore.getItem('all') || [];
+        document.getElementById('notes-output').innerHTML = `
+          <div class="success">找到 ${notes.length} 篇笔记</div>
+          <pre>${JSON.stringify(notes, null, 2)}</pre>
+        `;
+
+        // 按主题分组显示笔记
+        if (notes.length > 0) {
+          const notesByTheme = {};
+          notes.forEach(note => {
+            if (!notesByTheme[note.theme_id]) {
+              notesByTheme[note.theme_id] = [];
+            }
+            notesByTheme[note.theme_id].push(note);
+          });
+
+          let groupedHtml = '<h3>按主题分组：</h3>';
+          for (const [themeId, themeNotes] of Object.entries(notesByTheme)) {
+            const theme = themes.find(t => t.id == themeId);
+            groupedHtml += `<h4>主题: ${theme ? theme.name : '未知'} (ID: ${themeId})</h4>`;
+            groupedHtml += `<ul>`;
+            themeNotes.forEach(note => {
+              groupedHtml += `<li>${note.title || '无标题'} (ID: ${note.id})</li>`;
+            });
+            groupedHtml += `</ul>`;
+          }
+          document.getElementById('notes-output').innerHTML += groupedHtml;
+        }
+
+        // 加载 AI 模型
+        const models = await aiModelStore.getItem('all') || [];
+        document.getElementById('models-output').innerHTML = `
+          <div class="success">找到 ${models.length} 个 AI 模型</div>
+          <pre>${JSON.stringify(models, null, 2)}</pre>
+        `;
+
+      } catch (error) {
+        console.error('加载数据失败:', error);
+        document.getElementById('themes-output').innerHTML = `<div class="error">加载失败: ${error.message}</div>`;
+      }
+    }
+
+    async function clearAll() {
+      if (!confirm('确定要清空所有数据吗？此操作不可恢复！')) {
+        return;
+      }
+
+      try {
+        await themeStore.clear();
+        await noteStore.clear();
+        await aiModelStore.clear();
+        alert('所有数据已清空');
+        loadData();
+      } catch (error) {
+        alert('清空失败: ' + error.message);
+      }
+    }
+
+    // 页面加载时自动加载数据
+    window.onload = loadData;
+  </script>
+</body>
+</html>

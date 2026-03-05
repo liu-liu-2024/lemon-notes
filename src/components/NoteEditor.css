@@ -1,15 +1,34 @@
 /* ============================================
    NoteEditor — Writing Surface
+   Modern Editorial Aesthetic
    ============================================ */
 
 .note-editor {
   flex: 1;
   height: 100%;
-  background-color: var(--surface-primary);
+  background: linear-gradient(180deg, #ffffff 0%, #fafaf8 100%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
+  position: relative;
+}
+
+/* Subtle paper texture */
+.note-editor::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(0, 0, 0, 0.01) 31px, rgba(0, 0, 0, 0.01) 32px);
+  pointer-events: none;
+  opacity: 0.4;
+  z-index: 0;
+}
+
+.note-editor > * {
+  position: relative;
+  z-index: 1;
 }
 
 .note-editor.empty {
@@ -21,71 +40,100 @@
 .empty-editor-state {
   text-align: center;
   color: var(--ink-400);
-  padding: 40px;
-  max-width: 360px;
+  padding: 48px;
+  max-width: 420px;
 }
 
 .empty-editor-state h2 {
-  font-family: var(--font-serif);
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 28px;
   font-weight: 600;
-  color: var(--ink-700);
-  margin-bottom: 10px;
-  letter-spacing: -0.02em;
+  color: var(--ink-800);
+  margin-bottom: 12px;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
 }
 
 .empty-editor-state p {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.7;
-  color: var(--ink-400);
+  color: var(--ink-500);
+  letter-spacing: -0.01em;
 }
 
 /* — Editor Header — */
 .editor-header {
-  padding: 32px 56px 16px;
+  padding: 40px 64px 20px;
   border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
   flex-shrink: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.8) 100%);
+  backdrop-filter: blur(12px);
 }
 
 .note-title-input {
   flex: 1;
-  font-family: var(--font-serif);
-  font-size: 30px;
+  font-family: var(--font-display);
+  font-size: 36px;
   font-weight: 700;
-  color: var(--ink-900);
+  color: var(--ink-950);
   border: none;
   outline: none;
   background: transparent;
   padding: 0;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
   line-height: 1.2;
+  transition: color var(--duration-fast);
+}
+
+.note-title-input:focus {
+  color: var(--ink-900);
 }
 
 .note-title-input::placeholder {
   color: var(--ink-300);
+  font-weight: 600;
 }
 
 .btn-ai-toggle {
-  padding: 7px 14px;
-  background-color: var(--ai-500);
+  padding: 10px 18px;
+  background: linear-gradient(135deg, var(--ai-500) 0%, var(--ai-600) 100%);
   color: white;
   border: none;
-  border-radius: var(--radius-md);
-  font-size: 13px;
+  border-radius: var(--radius-lg);
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-out);
+  transition: all var(--duration-normal) var(--ease-smooth);
   white-space: nowrap;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.2);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-ai-toggle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, transparent 100%);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.btn-ai-toggle:hover::before {
+  opacity: 1;
 }
 
 .btn-ai-toggle:hover {
-  background-color: var(--ai-600);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.35), var(--shadow-glow);
+}
+
+.btn-ai-toggle:active {
+  transform: translateY(0);
 }
 
 .btn-ai-generate {
@@ -101,40 +149,62 @@
 /* — Toolbar — */
 .editor-toolbar {
   display: flex;
-  gap: 2px;
-  padding: 8px 56px;
+  gap: 3px;
+  padding: 12px 64px;
   border-bottom: 1px solid var(--border-light);
-  background-color: var(--surface-secondary);
+  background: linear-gradient(180deg, var(--surface-secondary) 0%, rgba(250, 250, 248, 0.8) 100%);
+  backdrop-filter: blur(8px);
   flex-wrap: wrap;
   flex-shrink: 0;
   align-items: center;
 }
 
 .editor-toolbar button {
-  padding: 5px 8px;
+  padding: 7px 10px;
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
   color: var(--ink-600);
   cursor: pointer;
-  transition: all var(--duration-fast);
-  min-width: 30px;
-  height: 30px;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  min-width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+}
+
+.editor-toolbar button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.editor-toolbar button:hover::before {
+  opacity: 1;
 }
 
 .editor-toolbar button:hover {
-  background-color: rgba(28, 25, 23, 0.05);
-  color: var(--ink-800);
+  color: var(--ink-900);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-xs);
 }
 
 .editor-toolbar button.is-active {
-  background-color: var(--lemon-100);
-  color: var(--lemon-700);
+  background: linear-gradient(135deg, var(--lemon-100) 0%, var(--lemon-50) 100%);
+  color: var(--lemon-800);
   border-color: var(--lemon-200);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.editor-toolbar button.is-active::before {
+  opacity: 0;
 }
 
 .editor-toolbar button:disabled {
@@ -202,55 +272,67 @@
 .editor-content-wrapper {
   flex: 1;
   overflow-y: auto;
-  padding: 24px 56px 60px;
+  padding: 32px 64px 80px;
 }
 
 .editor-content {
   min-height: 100%;
+  max-width: 780px;
+  margin: 0 auto;
 }
 
 /* ============================================
    TipTap / ProseMirror Styles
+   Editorial Typography
    ============================================ */
 
 .ProseMirror {
   outline: none;
   min-height: 100%;
+  white-space: pre-wrap;
+  word-wrap: break-word;
 }
 
 .ProseMirror p {
-  margin: 0.5em 0;
-  line-height: 1.75;
+  margin: 0.8em 0;
+  line-height: 1.8;
   color: var(--ink-800);
-  font-size: 15px;
+  font-size: 16px;
+  letter-spacing: -0.012em;
+  font-feature-settings: 'kern' 1, 'liga' 1;
 }
 
 .ProseMirror h1 {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 700;
+  margin: 1.5em 0 0.6em;
+  color: var(--ink-950);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  background: linear-gradient(135deg, var(--ink-950) 0%, var(--ink-800) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.ProseMirror h2 {
+  font-family: var(--font-display);
   font-size: 28px;
   font-weight: 700;
-  margin: 1.2em 0 0.5em;
+  margin: 1.3em 0 0.5em;
   color: var(--ink-900);
   letter-spacing: -0.03em;
   line-height: 1.3;
 }
 
-.ProseMirror h2 {
-  font-family: var(--font-serif);
-  font-size: 23px;
-  font-weight: 700;
+.ProseMirror h3 {
+  font-family: var(--font-sans);
+  font-size: 21px;
+  font-weight: 600;
   margin: 1em 0 0.4em;
   color: var(--ink-900);
-  letter-spacing: -0.02em;
-  line-height: 1.35;
-}
-
-.ProseMirror h3 {
-  font-size: 19px;
-  font-weight: 600;
-  margin: 0.8em 0 0.3em;
-  color: var(--ink-900);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.4;
 }
 
@@ -287,23 +369,25 @@
 }
 
 .ProseMirror code {
-  background-color: var(--lemon-50);
-  border: 1px solid var(--lemon-100);
-  padding: 1px 5px;
+  background: linear-gradient(135deg, var(--lemon-50) 0%, var(--lemon-100) 100%);
+  border: 1px solid var(--lemon-200);
+  padding: 2px 6px;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.88em;
-  color: var(--lemon-700);
+  color: var(--lemon-800);
+  font-weight: 500;
 }
 
 .ProseMirror pre {
-  background-color: var(--ink-900);
-  color: #e2e8f0;
-  padding: 18px 20px;
-  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--ink-950) 0%, var(--ink-900) 100%);
+  color: #e8e6e3;
+  padding: 20px 24px;
+  border-radius: var(--radius-xl);
   overflow-x: auto;
-  margin: 1.2em 0;
+  margin: 1.5em 0;
   border: 1px solid var(--ink-800);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3), var(--shadow-md);
 }
 
 .ProseMirror pre code {
@@ -311,34 +395,62 @@
   border: none;
   padding: 0;
   color: inherit;
-  font-size: 13.5px;
-  line-height: 1.65;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 .ProseMirror blockquote {
-  border-left: 3px solid var(--lemon-400);
-  padding-left: 20px;
-  margin: 1.2em 0;
-  color: var(--ink-600);
+  border-left: 4px solid var(--lemon-500);
+  padding-left: 24px;
+  margin: 1.5em 0;
+  color: var(--ink-700);
   font-style: italic;
+  font-size: 16px;
+  position: relative;
+}
+
+.ProseMirror blockquote::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--lemon-500) 0%, var(--lemon-300) 100%);
+  border-radius: 2px;
 }
 
 .ProseMirror hr {
   border: none;
-  height: 1px;
+  height: 2px;
   background: linear-gradient(
     to right,
     transparent,
-    var(--border-default),
+    var(--border-default) 20%,
+    var(--border-default) 80%,
     transparent
   );
-  margin: 2.5em 0;
+  margin: 3em 0;
+  position: relative;
+}
+
+.ProseMirror hr::after {
+  content: '✦';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface-primary);
+  padding: 0 12px;
+  color: var(--ink-300);
+  font-size: 12px;
 }
 
 .ProseMirror mark {
-  background-color: var(--lemon-200);
-  padding: 1px 2px;
-  border-radius: 2px;
+  background: linear-gradient(135deg, var(--lemon-200) 0%, var(--lemon-100) 100%);
+  padding: 2px 4px;
+  border-radius: 3px;
+  box-shadow: inset 0 -1px 0 rgba(255, 199, 0, 0.3);
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {

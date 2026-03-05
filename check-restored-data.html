@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>检查恢复的数据</title>
+  <style>
+    body {
+      font-family: 'PingFang SC', sans-serif;
+      padding: 40px;
+      background: linear-gradient(135deg, #fafaf8 0%, #ffffff 100%);
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    h1 {
+      color: #1a1918;
+      margin-bottom: 30px;
+    }
+    .card {
+      background: white;
+      padding: 24px;
+      margin: 20px 0;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(26, 25, 24, 0.08);
+    }
+    .status {
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin: 12px 0;
+    }
+    .success { background: #d1fae5; color: #047857; }
+    .warning { background: #fef3c7; color: #92400e; }
+    .error { background: #fee2e2; color: #991b1b; }
+    button {
+      background: linear-gradient(135deg, #ffc700 0%, #e6b300 100%);
+      color: #1a1918;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-top: 12px;
+    }
+    pre {
+      background: #f5f4f1;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🍋 检查恢复的数据</h1>
+
+  <div class="card">
+    <button onclick="checkData()">检查数据</button>
+  </div>
+
+  <div class="card">
+    <h2>检查结果</h2>
+    <div id="output">点击"检查数据"按钮开始...</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script>
+    async function checkData() {
+      const output = document.getElementById('output');
+      output.innerHTML = '<div class="status warning">正在检查...</div>';
+
+      try {
+        const themeStore = localforage.createInstance({
+          name: 'lemon',
+          storeName: 'themes'
+        });
+
+        const noteStore = localforage.createInstance({
+          name: 'lemon',
+          storeName: 'notes'
+        });
+
+        const themes = await themeStore.getItem('all') || [];
+        const notes = await noteStore.getItem('all') || [];
+
+        let html = '';
+
+        if (themes.length === 0) {
+          html += '<div class="status error">❌ 没有找到主题数据</div>';
+          html += '<p>这可能意味着：</p>';
+          html += '<ul>';
+          html += '<li>备份时数据库已经是空的</li>';
+          html += '<li>或者数据存储在不同的位置</li>';
+          html += '</ul>';
+        } else {
+          html += `<div class="status success">✅ 找到 ${themes.length} 个主题</div>`;
+          html += '<h3>主题列表：</h3>';
+          html += '<pre>' + JSON.stringify(themes, null, 2) + '</pre>';
+        }
+
+        if (notes.length === 0) {
+          html += '<div class="status warning">⚠️ 没有找到笔记数据</div>';
+        } else {
+          html += `<div class="status success">✅ 找到 ${notes.length} 篇笔记</div>`;
+          html += '<h3>笔记列表：</h3>';
+          html += '<pre>' + JSON.stringify(notes, null, 2) + '</pre>';
+        }
+
+        output.innerHTML = html;
+
+      } catch (error) {
+        output.innerHTML = `<div class="status error">❌ 检查失败: ${error.message}</div>`;
+        console.error('检查失败:', error);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>柠檬笔记恢复工具</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      padding: 40px;
+      background: linear-gradient(135deg, #fafaf8 0%, #ffffff 100%);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    h1 {
+      color: #1a1918;
+      margin-bottom: 10px;
+      font-size: 32px;
+    }
+    .subtitle {
+      color: #6f6b66;
+      margin-bottom: 30px;
+    }
+    .card {
+      background: white;
+      padding: 24px;
+      margin: 20px 0;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(26, 25, 24, 0.08);
+    }
+    .card h2 {
+      color: #2a2826;
+      margin-bottom: 16px;
+      font-size: 20px;
+      border-bottom: 2px solid #ffc700;
+      padding-bottom: 8px;
+    }
+    .status {
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+    .status.info {
+      background: #ede9fe;
+      color: #5b21b6;
+    }
+    .status.success {
+      background: #d1fae5;
+      color: #047857;
+    }
+    .status.warning {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .status.error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    button {
+      background: linear-gradient(135deg, #ffc700 0%, #e6b300 100%);
+      color: #1a1918;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      margin-right: 12px;
+      margin-top: 12px;
+      transition: all 0.28s cubic-bezier(0.45, 0, 0.15, 1);
+      box-shadow: 0 2px 8px rgba(255, 199, 0, 0.2);
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(255, 199, 0, 0.35);
+    }
+    button:active {
+      transform: translateY(0);
+    }
+    button.secondary {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(245, 244, 241, 0.8) 100%);
+      border: 1px solid #e3e1dd;
+      box-shadow: 0 1px 2px rgba(26, 25, 24, 0.05);
+    }
+    button.danger {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      color: white;
+    }
+    pre {
+      background: #f5f4f1;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.6;
+      border: 1px solid #e3e1dd;
+    }
+    .theme-item {
+      background: #fafaf8;
+      padding: 12px 16px;
+      margin: 8px 0;
+      border-radius: 10px;
+      border: 1px solid #e3e1dd;
+    }
+    .theme-name {
+      font-weight: 600;
+      color: #2a2826;
+      margin-bottom: 4px;
+    }
+    .theme-meta {
+      font-size: 12px;
+      color: #6f6b66;
+    }
+    .note-list {
+      margin-left: 20px;
+      margin-top: 8px;
+    }
+    .note-item {
+      padding: 8px 12px;
+      background: white;
+      margin: 4px 0;
+      border-radius: 8px;
+      border: 1px solid #f0efeb;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🍋 柠檬笔记恢复工具</h1>
+    <p class="subtitle">诊断和修复笔记显示问题</p>
+
+    <div class="card">
+      <h2>快速操作</h2>
+      <button onclick="diagnose()">🔍 诊断数据</button>
+      <button onclick="fixData()" class="secondary">🔧 尝试修复</button>
+      <button onclick="exportData()" class="secondary">💾 导出备份</button>
+      <button onclick="clearAll()" class="danger">🗑️ 清空所有数据</button>
+    </div>
+
+    <div class="card">
+      <h2>诊断结果</h2>
+      <div id="diagnosis-output">
+        <div class="status info">点击"诊断数据"开始检查...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>数据详情</h2>
+      <div id="data-output">
+        <div class="status info">等待诊断...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script>
+    const themeStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'themes'
+    });
+
+    const noteStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'notes'
+    });
+
+    let diagnosisData = null;
+
+    async function diagnose() {
+      const output = document.getElementById('diagnosis-output');
+      const dataOutput = document.getElementById('data-output');
+
+      output.innerHTML = '<div class="status info">正在诊断...</div>';
+
+      try {
+        const themes = await themeStore.getItem('all') || [];
+        const notes = await noteStore.getItem('all') || [];
+
+        diagnosisData = { themes, notes };
+
+        let html = '';
+        let issues = [];
+
+        // 检查主题
+        html += `<div class="status success">✅ 找到 ${themes.length} 个主题</div>`;
+
+        // 检查笔记
+        html += `<div class="status success">✅ 找到 ${notes.length} 篇笔记</div>`;
+
+        // 检查孤立笔记
+        const orphanNotes = notes.filter(note =>
+          !themes.find(t => t.id === note.theme_id)
+        );
+        if (orphanNotes.length > 0) {
+          html += `<div class="status warning">⚠️ 发现 ${orphanNotes.length} 篇孤立笔记（主题已被删除）</div>`;
+          issues.push('orphan_notes');
+        }
+
+        // 检查数据完整性
+        const invalidNotes = notes.filter(note => !note.id || !note.theme_id);
+        if (invalidNotes.length > 0) {
+          html += `<div class="status error">❌ 发现 ${invalidNotes.length} 篇数据不完整的笔记</div>`;
+          issues.push('invalid_notes');
+        }
+
+        // 按主题分组显示
+        let dataHtml = '';
+        if (themes.length > 0) {
+          themes.forEach(theme => {
+            const themeNotes = notes.filter(n => n.theme_id === theme.id);
+            dataHtml += `
+              <div class="theme-item">
+                <div class="theme-name">📁 ${theme.name}</div>
+                <div class="theme-meta">ID: ${theme.id} | 笔记数: ${themeNotes.length}</div>
+                ${themeNotes.length > 0 ? `
+                  <div class="note-list">
+                    ${themeNotes.map(note => `
+                      <div class="note-item">
+                        📝 ${note.title || '无标题'} (ID: ${note.id})
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : '<div class="note-list"><div class="status info">暂无笔记</div></div>'}
+              </div>
+            `;
+          });
+        }
+
+        if (orphanNotes.length > 0) {
+          dataHtml += `
+            <div class="theme-item">
+              <div class="theme-name">⚠️ 孤立笔记（主题已删除）</div>
+              <div class="note-list">
+                ${orphanNotes.map(note => `
+                  <div class="note-item">
+                    📝 ${note.title || '无标题'} (主题ID: ${note.theme_id})
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        if (issues.length === 0) {
+          html += '<div class="status success">✅ 数据完整，没有发现问题</div>';
+        } else {
+          html += '<div class="status warning">💡 建议点击"尝试修复"按钮修复问题</div>';
+        }
+
+        output.innerHTML = html;
+        dataOutput.innerHTML = dataHtml || '<div class="status info">没有数据</div>';
+
+      } catch (error) {
+        output.innerHTML = `<div class="status error">❌ 诊断失败: ${error.message}</div>`;
+        console.error('诊断失败:', error);
+      }
+    }
+
+    async function fixData() {
+      if (!diagnosisData) {
+        alert('请先运行诊断');
+        return;
+      }
+
+      if (!confirm('确定要尝试修复数据吗？')) {
+        return;
+      }
+
+      try {
+        const { themes, notes } = diagnosisData;
+
+        // 删除孤立笔记
+        const validNotes = notes.filter(note =>
+          themes.find(t => t.id === note.theme_id)
+        );
+
+        if (validNotes.length < notes.length) {
+          await noteStore.setItem('all', validNotes);
+          alert(`已删除 ${notes.length - validNotes.length} 篇孤立笔记`);
+        } else {
+          alert('没有需要修复的问题');
+        }
+
+        // 重新诊断
+        await diagnose();
+
+      } catch (error) {
+        alert('修复失败: ' + error.message);
+        console.error('修复失败:', error);
+      }
+    }
+
+    async function exportData() {
+      try {
+        const themes = await themeStore.getItem('all') || [];
+        const notes = await noteStore.getItem('all') || [];
+
+        const data = {
+          version: '1.0',
+          exportTime: new Date().toISOString(),
+          themes,
+          notes
+        };
+
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lemon-backup-${Date.now()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        alert('数据已导出');
+
+      } catch (error) {
+        alert('导出失败: ' + error.message);
+      }
+    }
+
+    async function clearAll() {
+      if (!confirm('确定要清空所有数据吗？此操作不可恢复！\n\n建议先导出备份。')) {
+        return;
+      }
+
+      if (!confirm('最后确认：真的要删除所有主题和笔记吗？')) {
+        return;
+      }
+
+      try {
+        await themeStore.clear();
+        await noteStore.clear();
+        alert('所有数据已清空');
+        await diagnose();
+      } catch (error) {
+        alert('清空失败: ' + error.message);
+      }
+    }
+
+    // 页面加载时自动诊断
+    window.onload = diagnose;
+  </script>
+</body>
+</html>

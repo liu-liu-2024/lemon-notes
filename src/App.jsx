@@ -387,10 +387,7 @@ function App() {
           onAttachmentInsert={handleAttachmentInsert}
           onAttachmentPreview={handleAttachmentPreview}
           onAttachmentDownload={handleAttachmentDownload}
-          onAttachmentAnalyze={() => {
-            console.log('onAttachmentAnalyze called');
-            setShowAnalyzeDialog(true);
-          }}
+          onAttachmentAnalyze={() => setShowAnalyzeDialog(true)}
           onScreenshot={handleOpenScreenshot}
         />
         <AIPanel
