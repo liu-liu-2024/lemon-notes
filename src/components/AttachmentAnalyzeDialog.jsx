@@ -21,6 +21,23 @@ function AttachmentAnalyzeDialog({
   const [errorMsg, setErrorMsg] = useState('');
   const resultRef = useRef(null);
 
+  // 对话框状态管理
+  const [dialogState, setDialogState] = useState({
+    position: {
+      x: window.innerWidth / 2 - 460,
+      y: window.innerHeight / 2 - 300,
+    },
+    size: { width: 920, height: 600 },
+    isDocked: false,
+    dockedSide: null,
+    isMinimized: false,
+    isDragging: false,
+    isResizing: false,
+    dragOffset: { x: 0, y: 0 },
+  });
+
+  const [showDockPreview, setShowDockPreview] = useState(null);
+
   useEffect(() => {
     if (isOpen) {
       loadModels();
@@ -37,6 +54,27 @@ function AttachmentAnalyzeDialog({
       resultRef.current.scrollTop = resultRef.current.scrollHeight;
     }
   }, [result]);
+
+  // 辅助函数：计算对话框是否靠近边缘
+  const checkDockZone = (x, y, width) => {
+    const threshold = 50;
+    if (x < threshold) return 'left';
+    if (x + width > window.innerWidth - threshold) return 'right';
+    return null;
+  };
+
+  // 辅助函数：限制尺寸范围
+  const constrainSize = (width, height) => {
+    const minWidth = 600;
+    const minHeight = 400;
+    const maxWidth = window.innerWidth * 0.9;
+    const maxHeight = window.innerHeight * 0.9;
+
+    return {
+      width: Math.max(minWidth, Math.min(maxWidth, width)),
+      height: Math.max(minHeight, Math.min(maxHeight, height)),
+    };
+  };
 
   const loadModels = async () => {
     const allModels = await aiModelService.getAll();
