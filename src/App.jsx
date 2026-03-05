@@ -428,6 +428,12 @@ function App() {
         }}
         onInsertImage={handleScreenshotInsert}
         onSaveAsAttachment={handleSaveAsAttachment}
+        onPreview={handleAttachmentPreview}
+        onDelete={handleAttachmentDelete}
+        onRename={handleAttachmentRename}
+        onDownload={handleAttachmentDownload}
+        onInsertToNote={handleAttachmentInsert}
+        onRefresh={() => selectedNote && loadAttachments(selectedNote.id)}
       />
 
       <ScreenshotDialog
