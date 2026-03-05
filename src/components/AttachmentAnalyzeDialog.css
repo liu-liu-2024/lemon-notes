@@ -72,36 +72,54 @@
 
 /* — Header — */
 .analyze-header {
-  padding: 20px 24px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--border-light);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  background: var(--surface-secondary);
+  user-select: none;
 }
 
 .analyze-header h2 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--ink-900);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
+.analyze-header-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.analyze-minimize,
 .analyze-close {
-  padding: 4px 8px;
+  padding: 6px 10px;
   background: transparent;
   border: none;
-  font-size: 17px;
+  font-size: 16px;
   color: var(--ink-400);
   cursor: pointer;
   border-radius: var(--radius-sm);
   transition: all 150ms;
   line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+.analyze-minimize:hover,
 .analyze-close:hover {
   background-color: var(--ink-100);
   color: var(--ink-800);
+}
+
+.analyze-minimize {
+  font-size: 20px;
+  font-weight: 300;
 }
 
 /* — Body Layout — */
