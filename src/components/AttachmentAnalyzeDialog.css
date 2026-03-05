@@ -503,3 +503,78 @@
   right: 0;
   cursor: nwse-resize;
 }
+
+/* — 停靠预览 — */
+.analyze-dock-preview {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 480px;
+  background: var(--ai-500);
+  opacity: 0.2;
+  pointer-events: none;
+  z-index: 999;
+  animation: dockPreviewIn 150ms ease-out;
+}
+
+.analyze-dock-preview-left {
+  left: 0;
+}
+
+.analyze-dock-preview-right {
+  right: 0;
+}
+
+@keyframes dockPreviewIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.2;
+  }
+}
+
+/* — 最小化图标 — */
+.analyze-minimized-icon {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  padding: 12px 20px;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 150ms;
+  z-index: 1000;
+  animation: minimizedIconIn 200ms ease-out;
+}
+
+.analyze-minimized-icon:hover {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+  transform: translateY(-2px);
+}
+
+.analyze-minimized-icon .icon {
+  font-size: 20px;
+}
+
+.analyze-minimized-icon .label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-700);
+}
+
+@keyframes minimizedIconIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
