@@ -245,6 +245,21 @@ function AttachmentAnalyzeDialog({
     }
   }, [dialogState.isResizing, resizeHandle, dialogState.dragOffset]);
 
+  // 最小化功能
+  const handleMinimize = () => {
+    setDialogState((prev) => ({
+      ...prev,
+      isMinimized: true,
+    }));
+  };
+
+  const handleRestore = () => {
+    setDialogState((prev) => ({
+      ...prev,
+      isMinimized: false,
+    }));
+  };
+
   const toggleSelect = (id) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
