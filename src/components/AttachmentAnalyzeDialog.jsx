@@ -84,6 +84,91 @@ function AttachmentAnalyzeDialog({
     setSelectedModel(defaultModel || null);
   };
 
+  // 拖动事件处理
+  const handleDragStart = (e) => {
+    if (dialogState.isDocked) {
+      // 从停靠状态开始拖动
+      setDialogState((prev) => ({
+        ...prev,
+        isDocked: false,
+        dockedSide: null,
+        isDragging: true,
+        dragOffset: {
+          x: e.clientX - prev.position.x,
+          y: e.clientY - prev.position.y,
+        },
+      }));
+    } else {
+      setDialogState((prev) => ({
+        ...prev,
+        isDragging: true,
+        dragOffset: {
+          x: e.clientX - prev.position.x,
+          y: e.clientY - prev.position.y,
+        },
+      }));
+    }
+  };
+
+  const handleDragMove = (e) => {
+    if (!dialogState.isDragging) return;
+
+    const newX = e.clientX - dialogState.dragOffset.x;
+    const newY = e.clientY - dialogState.dragOffset.y;
+
+    setDialogState((prev) => ({
+      ...prev,
+      position: { x: newX, y: newY },
+    }));
+
+    // 检查停靠区域
+    const dockZone = checkDockZone(newX, newY, dialogState.size.width);
+    setShowDockPreview(dockZone);
+  };
+
+  const handleDragEnd = () => {
+    if (!dialogState.isDragging) return;
+
+    const dockZone = showDockPreview;
+
+    if (dockZone) {
+      // 执行停靠
+      const dockedPosition =
+        dockZone === 'left'
+          ? { x: 0, y: 0 }
+          : { x: window.innerWidth - 480, y: 0 };
+
+      setDialogState((prev) => ({
+        ...prev,
+        isDocked: true,
+        dockedSide: dockZone,
+        isDragging: false,
+        position: dockedPosition,
+        size: { width: 480, height: window.innerHeight },
+      }));
+    } else {
+      setDialogState((prev) => ({
+        ...prev,
+        isDragging: false,
+      }));
+    }
+
+    setShowDockPreview(null);
+  };
+
+  // 拖动事件监听
+  useEffect(() => {
+    if (dialogState.isDragging) {
+      window.addEventListener('mousemove', handleDragMove);
+      window.addEventListener('mouseup', handleDragEnd);
+
+      return () => {
+        window.removeEventListener('mousemove', handleDragMove);
+        window.removeEventListener('mouseup', handleDragEnd);
+      };
+    }
+  }, [dialogState.isDragging, dialogState.dragOffset, dialogState.size.width]);
+
   const toggleSelect = (id) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
