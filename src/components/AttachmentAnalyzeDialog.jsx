@@ -458,6 +458,12 @@ function AttachmentAnalyzeDialog({
 
   if (!isOpen) return null;
 
+  console.log('AttachmentAnalyzeDialog render:', {
+    isOpen,
+    dialogState,
+    attachments: attachments?.length,
+  });
+
   // 最小化图标
   if (dialogState.isMinimized) {
     return (

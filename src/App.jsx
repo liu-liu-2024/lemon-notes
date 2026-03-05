@@ -10,6 +10,7 @@ import {
   noteService,
   attachmentService,
 } from './services/dataService';
+import backupService from './services/backupService';
 import './App.css';
 
 function App() {
@@ -38,7 +39,9 @@ function App() {
   };
 
   const loadNotes = async (themeId) => {
+    console.log('App: 加载主题笔记', themeId);
     const themeNotes = await noteService.getByThemeId(themeId);
+    console.log('App: 笔记已加载', themeNotes.length, '条');
     setNotes(themeNotes);
   };
 
@@ -46,6 +49,14 @@ function App() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadThemes();
+
+    // 启动自动备份服务
+    backupService.startAutoBackup();
+
+    // 组件卸载时停止自动备份
+    return () => {
+      backupService.stopAutoBackup();
+    };
   }, []);
 
   // 当选择主题时加载笔记
@@ -71,13 +82,17 @@ function App() {
   }, [selectedNote?.id]);
 
   const handleThemeCreate = async (name) => {
+    console.log('App: 创建主题', name);
     const newTheme = await themeService.create(name);
+    console.log('App: 主题已创建', newTheme);
     setThemes([newTheme, ...themes]);
     setSelectedTheme(newTheme);
   };
 
   const handleThemeUpdate = async (id, name) => {
+    console.log('App: 更新主题', id, name);
     const updatedTheme = await themeService.update(id, name);
+    console.log('App: 主题已更新', updatedTheme);
     setThemes(themes.map((t) => (t.id === id ? updatedTheme : t)));
     if (selectedTheme?.id === id) {
       setSelectedTheme(updatedTheme);
@@ -85,7 +100,9 @@ function App() {
   };
 
   const handleThemeDelete = async (id) => {
+    console.log('App: 删除主题', id);
     await themeService.delete(id);
+    console.log('App: 主题已删除');
     setThemes(themes.filter((t) => t.id !== id));
     if (selectedTheme?.id === id) {
       setSelectedTheme(null);
@@ -93,6 +110,7 @@ function App() {
   };
 
   const handleThemeSelect = (theme) => {
+    console.log('App: 选择主题', theme);
     setSelectedTheme(theme);
     setSelectedNote(null);
   };
@@ -369,7 +387,10 @@ function App() {
           onAttachmentInsert={handleAttachmentInsert}
           onAttachmentPreview={handleAttachmentPreview}
           onAttachmentDownload={handleAttachmentDownload}
-          onAttachmentAnalyze={() => setShowAnalyzeDialog(true)}
+          onAttachmentAnalyze={() => {
+            console.log('onAttachmentAnalyze called');
+            setShowAnalyzeDialog(true);
+          }}
           onScreenshot={handleOpenScreenshot}
         />
         <AIPanel
