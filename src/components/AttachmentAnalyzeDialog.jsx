@@ -463,8 +463,6 @@ function AttachmentAnalyzeDialog({
 
   if (!isOpen) return null;
 
-  console.log('🔍 AttachmentAnalyzeDialog 正在渲染');
-
   // 最小化图标
   if (dialogState.isMinimized) {
     return (
