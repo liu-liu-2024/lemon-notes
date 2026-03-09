@@ -864,6 +864,8 @@ function AIPanel({
         onInsert={onInsert}
         onSaveAsAttachment={onSaveAsAttachment}
         currentNoteId={currentNoteId}
+        attachments={attachments}
+        onAddAttachment={onAddAttachment}
       />
     </>
   );
