@@ -801,21 +801,100 @@ function AIPanel({
             {/* 参考图上传区 — 仅图片模型显示 */}
             {selectedModel?.model_type === 'image' && (
               <div className="reference-image-row">
-                <input
-                  ref={referenceImageInputRef}
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    const reader = new window.FileReader();
-                    reader.onload = (ev) => setReferenceImage(ev.target.result);
-                    reader.readAsDataURL(file);
-                  }}
-                />
-                {referenceImage ? (
+                {/* 参考图按钮区域 */}
+                <div className="reference-image-buttons">
+                  <input
+                    ref={referenceImageInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const reader = new window.FileReader();
+                      reader.onload = (ev) =>
+                        setReferenceImage(ev.target.result);
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+
+                  {!referenceImage && (
+                    <>
+                      <button
+                        className="btn-reference-image"
+                        onClick={() => referenceImageInputRef.current?.click()}
+                        title="上传参考图（可选）"
+                      >
+                        🖼 上传参考图
+                      </button>
+                      <button
+                        className="btn-select-from-attachments"
+                        onClick={handleSelectFromAttachments}
+                        disabled={
+                          !currentNoteId ||
+                          !attachments ||
+                          attachments.filter(
+                            (att) =>
+                              att.file_type &&
+                              att.file_type.startsWith('image/')
+                          ).length === 0
+                        }
+                        title="从附件选择参考图"
+                      >
+                        📎 从附件选择
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* 附件图片列表 */}
+                {showAttachmentImageList && !referenceImage && (
+                  <div className="attachment-image-list">
+                    {(() => {
+                      const imageAttachments = attachments.filter(
+                        (att) =>
+                          att.file_type && att.file_type.startsWith('image/')
+                      );
+
+                      if (imageAttachments.length === 0) {
+                        return (
+                          <div className="no-image-attachments">
+                            当前笔记没有图片附件
+                          </div>
+                        );
+                      }
+
+                      return imageAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="attachment-image-item"
+                          onClick={() => handleSelectAttachmentImage(att)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleSelectAttachmentImage(att);
+                            }
+                          }}
+                        >
+                          <img
+                            src={`lemon://${currentNoteId}/${att.file_name}`}
+                            alt={att.file_name}
+                            className="attachment-image-thumb"
+                          />
+                          <span className="attachment-image-name">
+                            {att.file_name}
+                          </span>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
+
+                {/* 参考图预览 */}
+                {referenceImage && (
                   <div className="reference-image-preview">
                     <img
                       src={referenceImage}
@@ -831,14 +910,6 @@ function AIPanel({
                     </button>
                     <span className="reference-image-label">参考图已设置</span>
                   </div>
-                ) : (
-                  <button
-                    className="btn-reference-image"
-                    onClick={() => referenceImageInputRef.current?.click()}
-                    title="上传参考图（可选）"
-                  >
-                    🖼 上传参考图
-                  </button>
                 )}
               </div>
             )}
