@@ -24,6 +24,7 @@ function AIDetachedDialog({
   const [lastFailedText, setLastFailedText] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const [referenceImage, setReferenceImage] = useState(null);
+  const [showAttachmentImageList, setShowAttachmentImageList] = useState(false);
   const messagesEndRef = useRef(null);
   const referenceImageInputRef = useRef(null);
   const [selectedAttachments, setSelectedAttachments] = useState([]);
@@ -45,6 +46,8 @@ function AIDetachedDialog({
   // 切换笔记时清空选中的附件
   useEffect(() => {
     setSelectedAttachments([]);
+    // 切换笔记时清空附件图片列表显示状态
+    setShowAttachmentImageList(false);
   }, [currentNoteId]);
 
   useEffect(() => {
@@ -190,7 +193,11 @@ function AIDetachedDialog({
         messages: newMessages,
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' ? referenceImage : null,
+          selectedModel.model_type === 'image' &&
+          referenceImage &&
+          referenceImage.trim()
+            ? referenceImage
+            : undefined,
       });
 
       if (result.success) {
@@ -283,7 +290,11 @@ function AIDetachedDialog({
         messages: newMessages,
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' ? referenceImage : null,
+          selectedModel.model_type === 'image' &&
+          referenceImage &&
+          referenceImage.trim()
+            ? referenceImage
+            : undefined,
       });
 
       if (result.success) {
@@ -397,10 +408,37 @@ function AIDetachedDialog({
     setSelectedAttachments((prev) => prev.filter((id) => id !== attachmentId));
   };
 
+  // 切换附件图片列表显示
+  const handleSelectFromAttachments = () => {
+    setShowAttachmentImageList(!showAttachmentImageList);
+  };
+
+  // 选择附件图片作为参考图
+  const handleSelectAttachmentImage = async (attachment) => {
+    try {
+      // 读取附件文件
+      const result = await window.electronAPI.attachment.readFile({
+        filePath: attachment.file_path,
+        asBase64: true, // 图片需要 base64 格式
+      });
+
+      if (!result.success) {
+        throw new Error(result.error || '读取失败');
+      }
+
+      // 设置为参考图
+      setReferenceImage(result.content);
+      setShowAttachmentImageList(false);
+    } catch (error) {
+      console.error('读取附件图片失败:', error);
+      setErrorMsg('读取附件图片失败: ' + error.message);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
-    <div className="ai-detached-overlay" onClick={onClose}>
+    <div className="ai-detached-overlay">
       <div className="ai-detached-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="ai-detached-header">
           <h2>AI 对话 - 独立窗口</h2>
@@ -620,23 +658,103 @@ function AIDetachedDialog({
           )}
 
           <div className="chat-input-area">
+            {/* 参考图上传区 — 仅图片模型显示 */}
             {selectedModel?.model_type === 'image' && (
               <div className="reference-image-row">
-                <input
-                  ref={referenceImageInputRef}
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    const reader = new window.FileReader();
-                    reader.onload = (ev) => setReferenceImage(ev.target.result);
-                    reader.readAsDataURL(file);
-                  }}
-                />
-                {referenceImage ? (
+                {/* 参考图按钮区域 */}
+                <div className="reference-image-buttons">
+                  <input
+                    ref={referenceImageInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const reader = new window.FileReader();
+                      reader.onload = (ev) =>
+                        setReferenceImage(ev.target.result);
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+
+                  {!referenceImage && (
+                    <>
+                      <button
+                        className="btn-reference-image"
+                        onClick={() => referenceImageInputRef.current?.click()}
+                        title="上传参考图（可选）"
+                      >
+                        🖼 上传参考图
+                      </button>
+                      <button
+                        className="btn-select-from-attachments"
+                        onClick={handleSelectFromAttachments}
+                        disabled={
+                          !currentNoteId ||
+                          !attachments ||
+                          attachments.filter(
+                            (att) =>
+                              att.file_type &&
+                              att.file_type.startsWith('image/')
+                          ).length === 0
+                        }
+                        title="从附件选择参考图"
+                      >
+                        📎 从附件选择
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* 附件图片列表 */}
+                {showAttachmentImageList && !referenceImage && (
+                  <div className="attachment-image-list">
+                    {(() => {
+                      const imageAttachments = attachments.filter(
+                        (att) =>
+                          att.file_type && att.file_type.startsWith('image/')
+                      );
+
+                      if (imageAttachments.length === 0) {
+                        return (
+                          <div className="no-image-attachments">
+                            当前笔记没有图片附件
+                          </div>
+                        );
+                      }
+
+                      return imageAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="attachment-image-item"
+                          onClick={() => handleSelectAttachmentImage(att)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleSelectAttachmentImage(att);
+                            }
+                          }}
+                        >
+                          <img
+                            src={`lemon://${currentNoteId}/${att.file_name}`}
+                            alt={att.file_name}
+                            className="attachment-image-thumb"
+                          />
+                          <span className="attachment-image-name">
+                            {att.file_name}
+                          </span>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
+
+                {/* 参考图预览 */}
+                {referenceImage && (
                   <div className="reference-image-preview">
                     <img
                       src={referenceImage}
@@ -652,14 +770,6 @@ function AIDetachedDialog({
                     </button>
                     <span className="reference-image-label">参考图已设置</span>
                   </div>
-                ) : (
-                  <button
-                    className="btn-reference-image"
-                    onClick={() => referenceImageInputRef.current?.click()}
-                    title="上传参考图（可选）"
-                  >
-                    🖼 上传参考图
-                  </button>
                 )}
               </div>
             )}
