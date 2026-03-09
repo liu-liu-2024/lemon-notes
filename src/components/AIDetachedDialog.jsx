@@ -13,6 +13,7 @@ function AIDetachedDialog({
   currentNoteId,
   attachments,
   onAddAttachment,
+  onDeleteAttachment,
 }) {
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(initialModel);
@@ -437,6 +438,24 @@ function AIDetachedDialog({
     }
   };
 
+  // 删除附件图片
+  const handleDeleteAttachmentImage = async (e, attachment) => {
+    e.stopPropagation(); // 阻止事件冒泡，避免触发选择
+
+    if (!window.confirm(`确定要删除附件 "${attachment.file_name}" 吗？`)) {
+      return;
+    }
+
+    try {
+      if (onDeleteAttachment) {
+        await onDeleteAttachment(attachment.id, attachment.file_path);
+      }
+    } catch (error) {
+      console.error('删除附件失败:', error);
+      setErrorMsg('删除附件失败: ' + error.message);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -747,6 +766,14 @@ function AIDetachedDialog({
                               }
                             }}
                           >
+                            <button
+                              className="attachment-image-delete"
+                              onClick={(e) => handleDeleteAttachmentImage(e, att)}
+                              title="删除附件"
+                              aria-label="删除附件"
+                            >
+                              ×
+                            </button>
                             <img
                               src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
                               alt={att.file_name}

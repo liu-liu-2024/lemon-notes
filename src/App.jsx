@@ -18,14 +18,35 @@ function App() {
   const [selectedTheme, setSelectedTheme] = useState(null);
   const [notes, setNotes] = useState([]);
   const [selectedNote, setSelectedNote] = useState(null);
-  const [showAIPanel, setShowAIPanel] = useState(false);
+  const [showAIPanel, setShowAIPanel] = useState(() => {
+    try {
+      const saved = localStorage.getItem('柠檬_showAIPanel');
+      return saved ? JSON.parse(saved) : false;
+    } catch {
+      return false;
+    }
+  });
   const [selectedText, setSelectedText] = useState('');
   const [aiRequestId, setAiRequestId] = useState(0);
   const [showModelManager, setShowModelManager] = useState(false);
   const [modelsVersion, setModelsVersion] = useState(0);
   const [attachments, setAttachments] = useState([]);
-  const [showAnalyzeDialog, setShowAnalyzeDialog] = useState(false);
-  const [showScreenshotDialog, setShowScreenshotDialog] = useState(false);
+  const [showAnalyzeDialog, setShowAnalyzeDialog] = useState(() => {
+    try {
+      const saved = localStorage.getItem('柠檬_showAnalyzeDialog');
+      return saved ? JSON.parse(saved) : false;
+    } catch {
+      return false;
+    }
+  });
+  const [showScreenshotDialog, setShowScreenshotDialog] = useState(() => {
+    try {
+      const saved = localStorage.getItem('柠檬_showScreenshotDialog');
+      return saved ? JSON.parse(saved) : false;
+    } catch {
+      return false;
+    }
+  });
   const editorRef = useRef(null);
 
   const loadAttachments = async (noteId) => {
@@ -67,6 +88,8 @@ function App() {
     } else {
       setNotes([]);
 
+      console.log('[对话框状态] 未选择主题，清空笔记选择');
+      console.trace('[对话框状态追踪] setSelectedNote(null)');
       setSelectedNote(null);
     }
   }, [selectedTheme]);
@@ -80,6 +103,31 @@ function App() {
       setAttachments([]);
     }
   }, [selectedNote?.id]);
+
+  // 持久化对话框状态
+  useEffect(() => {
+    try {
+      localStorage.setItem('柠檬_showAIPanel', JSON.stringify(showAIPanel));
+    } catch (e) {
+      console.error('保存 AI 面板状态失败:', e);
+    }
+  }, [showAIPanel]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('柠檬_showAnalyzeDialog', JSON.stringify(showAnalyzeDialog));
+    } catch (e) {
+      console.error('保存附件分析对话框状态失败:', e);
+    }
+  }, [showAnalyzeDialog]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('柠檬_showScreenshotDialog', JSON.stringify(showScreenshotDialog));
+    } catch (e) {
+      console.error('保存截图对话框状态失败:', e);
+    }
+  }, [showScreenshotDialog]);
 
   const handleThemeCreate = async (name) => {
     console.log('App: 创建主题', name);
@@ -112,6 +160,8 @@ function App() {
   const handleThemeSelect = (theme) => {
     console.log('App: 选择主题', theme);
     setSelectedTheme(theme);
+    console.log('[对话框状态] 切换主题，清空选中笔记');
+    console.trace('[对话框状态追踪] setSelectedNote(null)');
     setSelectedNote(null);
   };
 
@@ -147,6 +197,8 @@ function App() {
     await noteService.delete(id);
     setNotes(notes.filter((n) => n.id !== id));
     if (selectedNote?.id === id) {
+      console.log('[对话框状态] 删除当前笔记，清空选中状态');
+      console.trace('[对话框状态追踪] setSelectedNote(null)');
       setSelectedNote(null);
     }
   };
@@ -155,6 +207,8 @@ function App() {
   const handleAIGenerate = (text) => {
     setSelectedText(text);
     setAiRequestId((prev) => prev + 1);
+    console.log('[对话框状态] 打开 AI 面板');
+    console.trace('[对话框状态追踪] setShowAIPanel(true)');
     setShowAIPanel(true);
   };
 
@@ -305,7 +359,11 @@ function App() {
 
   // 截图相关处理
   const handleOpenScreenshot = () => {
-    if (selectedNote) setShowScreenshotDialog(true);
+    if (selectedNote) {
+      console.log('[对话框状态] 打开截图对话框');
+      console.trace('[对话框状态追踪] setShowScreenshotDialog(true)');
+      setShowScreenshotDialog(true);
+    }
   };
 
   const handleScreenshotInsert = async (dataUrl) => {
@@ -376,9 +434,12 @@ function App() {
           ref={editorRef}
           note={selectedNote}
           onUpdate={handleNoteUpdate}
-          onToggleAIPanel={(show) =>
-            setShowAIPanel(show !== undefined ? show : !showAIPanel)
-          }
+          onToggleAIPanel={(show) => {
+            const newState = show !== undefined ? show : !showAIPanel;
+            console.log('[对话框状态] 切换 AI 面板状态:', newState);
+            console.trace('[对话框状态追踪] setShowAIPanel');
+            setShowAIPanel(newState);
+          }}
           onAIGenerate={handleAIGenerate}
           attachments={attachments}
           onAddAttachment={handleAddAttachment}
@@ -387,12 +448,20 @@ function App() {
           onAttachmentInsert={handleAttachmentInsert}
           onAttachmentPreview={handleAttachmentPreview}
           onAttachmentDownload={handleAttachmentDownload}
-          onAttachmentAnalyze={() => setShowAnalyzeDialog(true)}
+          onAttachmentAnalyze={() => {
+            console.log('[对话框状态] 打开附件分析对话框');
+            console.trace('[对话框状态追踪] setShowAnalyzeDialog(true)');
+            setShowAnalyzeDialog(true);
+          }}
           onScreenshot={handleOpenScreenshot}
         />
         <AIPanel
           isVisible={showAIPanel}
-          onClose={() => setShowAIPanel(false)}
+          onClose={() => {
+            console.log('[对话框状态] 关闭 AI 面板');
+            console.trace('[对话框状态追踪] setShowAIPanel(false)');
+            setShowAIPanel(false);
+          }}
           selectedText={selectedText}
           requestId={aiRequestId}
           modelsVersion={modelsVersion}
@@ -402,6 +471,7 @@ function App() {
           currentNoteId={selectedNote?.id}
           attachments={attachments}
           onAddAttachment={handleAddAttachment}
+          onDeleteAttachment={handleAttachmentDelete}
         />
       </div>
 
@@ -415,7 +485,11 @@ function App() {
 
       <AttachmentAnalyzeDialog
         isOpen={showAnalyzeDialog}
-        onClose={() => setShowAnalyzeDialog(false)}
+        onClose={() => {
+          console.log('[对话框状态] 关闭附件分析对话框');
+          console.trace('[对话框状态追踪] setShowAnalyzeDialog(false)');
+          setShowAnalyzeDialog(false);
+        }}
         attachments={attachments}
         currentNoteId={selectedNote?.id}
         onInsert={(text) => {
@@ -440,7 +514,11 @@ function App() {
 
       <ScreenshotDialog
         isOpen={showScreenshotDialog}
-        onClose={() => setShowScreenshotDialog(false)}
+        onClose={() => {
+          console.log('[对话框状态] 关闭截图对话框');
+          console.trace('[对话框状态追踪] setShowScreenshotDialog(false)');
+          setShowScreenshotDialog(false);
+        }}
         onInsertToNote={handleScreenshotInsert}
         onSaveAsAttachment={handleScreenshotSave}
       />

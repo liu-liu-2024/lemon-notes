@@ -1018,6 +1018,7 @@
 }
 
 .attachment-image-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1033,6 +1034,36 @@
 .attachment-image-item:hover {
   border-color: var(--lemon-400);
   background: var(--lemon-50);
+}
+
+.attachment-image-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: all var(--duration-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.attachment-image-item:hover .attachment-image-delete {
+  opacity: 1;
+}
+
+.attachment-image-delete:hover {
+  background: rgba(220, 38, 38, 0.9);
+  transform: scale(1.1);
 }
 
 .attachment-image-thumb {
