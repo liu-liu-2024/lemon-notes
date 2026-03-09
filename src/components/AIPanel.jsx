@@ -894,9 +894,13 @@ function AIPanel({
                           }}
                         >
                           <img
-                            src={`lemon://img/${encodeURIComponent(String(currentNoteId))}/${encodeURIComponent(att.file_name)}`}
+                            src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(att.file_name)}`}
                             alt={att.file_name}
                             className="attachment-image-thumb"
+                            onError={(e) => {
+                              console.error('图片加载失败:', att);
+                              e.target.style.display = 'none';
+                            }}
                           />
                           <span className="attachment-image-name">
                             {att.file_name}
