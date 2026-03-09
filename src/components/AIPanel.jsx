@@ -894,7 +894,7 @@ function AIPanel({
                           }}
                         >
                           <img
-                            src={`lemon://${currentNoteId}/${att.file_name}`}
+                            src={`lemon://img/${encodeURIComponent(String(currentNoteId))}/${encodeURIComponent(att.file_name)}`}
                             alt={att.file_name}
                             className="attachment-image-thumb"
                           />
