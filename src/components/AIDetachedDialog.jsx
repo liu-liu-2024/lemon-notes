@@ -48,6 +48,8 @@ function AIDetachedDialog({
     setSelectedAttachments([]);
     // 切换笔记时清空附件图片列表显示状态
     setShowAttachmentImageList(false);
+    // 切换笔记时清空参考图
+    setReferenceImage(null);
   }, [currentNoteId]);
 
   useEffect(() => {
