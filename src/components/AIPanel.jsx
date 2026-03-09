@@ -195,7 +195,11 @@ function AIPanel({
         messages: [userMessage],
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' ? referenceImage : null,
+          selectedModel.model_type === 'image' &&
+          referenceImage &&
+          referenceImage.trim()
+            ? referenceImage
+            : undefined,
       });
 
       if (result.success) {
@@ -297,7 +301,11 @@ function AIPanel({
         messages: newMessages,
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' ? referenceImage : null,
+          selectedModel.model_type === 'image' &&
+          referenceImage &&
+          referenceImage.trim()
+            ? referenceImage
+            : undefined,
       });
 
       if (result.success) {
@@ -394,7 +402,11 @@ function AIPanel({
         messages: newMessages,
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' ? referenceImage : null,
+          selectedModel.model_type === 'image' &&
+          referenceImage &&
+          referenceImage.trim()
+            ? referenceImage
+            : undefined,
       });
 
       if (result.success) {
