@@ -400,6 +400,8 @@ function App() {
           onInsert={handleInsertContent}
           onSaveAsAttachment={handleSaveAsAttachment}
           currentNoteId={selectedNote?.id}
+          attachments={attachments}
+          onAddAttachment={handleAddAttachment}
         />
       </div>
 
