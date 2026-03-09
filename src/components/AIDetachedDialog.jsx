@@ -11,6 +11,8 @@ function AIDetachedDialog({
   onInsert,
   onSaveAsAttachment,
   currentNoteId,
+  attachments,
+  onAddAttachment,
 }) {
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(initialModel);
@@ -24,6 +26,9 @@ function AIDetachedDialog({
   const [referenceImage, setReferenceImage] = useState(null);
   const messagesEndRef = useRef(null);
   const referenceImageInputRef = useRef(null);
+  const [selectedAttachments, setSelectedAttachments] = useState([]);
+  const [showAttachmentList, setShowAttachmentList] = useState(false);
+  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -36,6 +41,11 @@ function AIDetachedDialog({
       setReferenceImage(null);
     }
   }, [selectedModel?.model_type]);
+
+  // 切换笔记时清空选中的附件
+  useEffect(() => {
+    setSelectedAttachments([]);
+  }, [currentNoteId]);
 
   useEffect(() => {
     scrollToBottom();
@@ -56,6 +66,60 @@ function AIDetachedDialog({
       const defaultModel =
         enabledModels.find((m) => m.is_default) || enabledModels[0];
       setSelectedModel(defaultModel);
+    }
+  };
+
+  // 辅助函数：读取附件内容
+  const readAttachmentContent = async (attachment) => {
+    const isImage =
+      attachment.file_type && attachment.file_type.startsWith('image');
+    const isPdf =
+      attachment.file_type === 'application/pdf' ||
+      (attachment.file_name &&
+        attachment.file_name.toLowerCase().endsWith('.pdf'));
+
+    if (isPdf) {
+      // PDF: 提取文本
+      const pdfResult = await window.electronAPI.attachment.extractPdfText({
+        filePath: attachment.file_path,
+      });
+
+      if (pdfResult.success && pdfResult.pages) {
+        let content = pdfResult.pages
+          .map((p) => `[第${p.page}页]\n${p.text}`)
+          .join('\n\n');
+        // 限制内容大小
+        if (content.length > 50000) {
+          content =
+            content.substring(0, 50000) +
+            `\n...(内容已截断，共 ${pdfResult.total_pages} 页)`;
+        }
+        return `--- PDF 文件: ${attachment.file_name} (共 ${pdfResult.total_pages} 页) ---\n${content}`;
+      } else {
+        return `--- PDF 文件: ${attachment.file_name} ---\n(PDF 文本提取失败: ${pdfResult.error || '未知错误'})`;
+      }
+    } else if (isImage) {
+      // 图片：返回文件名提示
+      return `[图片文件: ${attachment.file_name}]（图片内容无法以文本分析，请使用支持多模态的模型）`;
+    } else {
+      // 文本文件：直接读取
+      const readResult = await window.electronAPI.attachment.readFile({
+        filePath: attachment.file_path,
+        asBase64: false,
+      });
+
+      if (readResult.success) {
+        let content = readResult.content;
+        // 限制内容大小
+        if (content.length > 50000) {
+          content =
+            content.substring(0, 50000) +
+            `\n...(内容已截断，原始长度 ${readResult.content.length} 字符)`;
+        }
+        return `--- 文件: ${attachment.file_name} ---\n${content}`;
+      } else {
+        return `--- 文件: ${attachment.file_name} ---\n(读取失败: ${readResult.error})`;
+      }
     }
   };
 
@@ -84,9 +148,37 @@ function AIDetachedDialog({
         return;
       }
 
+      // 读取选中附件的内容
+      let attachmentContext = '';
+      if (selectedAttachments.length > 0) {
+        setIsLoadingAttachments(true);
+        try {
+          const selected = attachments.filter((a) =>
+            selectedAttachments.includes(a.id)
+          );
+          const attachmentContents = await Promise.all(
+            selected.map((att) => readAttachmentContent(att))
+          );
+          attachmentContext =
+            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
+        } catch (error) {
+          console.error('读取附件失败:', error);
+          setErrorMsg('读取附件内容失败，请重试');
+          setIsGenerating(false);
+          setIsLoadingAttachments(false);
+          return;
+        } finally {
+          setIsLoadingAttachments(false);
+        }
+      }
+
       let systemPrompt = '';
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
+      }
+      // 添加附件内容到系统提示
+      if (attachmentContext) {
+        systemPrompt += attachmentContext;
       }
 
       const result = await window.electronAPI.ai.generateText({
@@ -149,9 +241,37 @@ function AIDetachedDialog({
         return;
       }
 
+      // 读取选中附件的内容
+      let attachmentContext = '';
+      if (selectedAttachments.length > 0) {
+        setIsLoadingAttachments(true);
+        try {
+          const selected = attachments.filter((a) =>
+            selectedAttachments.includes(a.id)
+          );
+          const attachmentContents = await Promise.all(
+            selected.map((att) => readAttachmentContent(att))
+          );
+          attachmentContext =
+            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
+        } catch (error) {
+          console.error('读取附件失败:', error);
+          setErrorMsg('读取附件内容失败，请重试');
+          setIsGenerating(false);
+          setIsLoadingAttachments(false);
+          return;
+        } finally {
+          setIsLoadingAttachments(false);
+        }
+      }
+
       let systemPrompt = '';
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
+      }
+      // 添加附件内容到系统提示
+      if (attachmentContext) {
+        systemPrompt += attachmentContext;
       }
 
       const result = await window.electronAPI.ai.generateText({
@@ -263,14 +383,25 @@ function AIDetachedDialog({
     }
   };
 
+  const handleToggleAttachment = (attachmentId) => {
+    setSelectedAttachments((prev) => {
+      if (prev.includes(attachmentId)) {
+        return prev.filter((id) => id !== attachmentId);
+      } else {
+        return [...prev, attachmentId];
+      }
+    });
+  };
+
+  const handleRemoveAttachment = (attachmentId) => {
+    setSelectedAttachments((prev) => prev.filter((id) => id !== attachmentId));
+  };
+
   if (!isOpen) return null;
 
   return (
     <div className="ai-detached-overlay" onClick={onClose}>
-      <div
-        className="ai-detached-dialog"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="ai-detached-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="ai-detached-header">
           <h2>AI 对话 - 独立窗口</h2>
           <div className="header-actions">
@@ -392,7 +523,10 @@ function AIDetachedDialog({
                   内容未生成完整，已达到模型输出上限。
                 </div>
                 <div className="error-actions">
-                  <button className="btn-retry" onClick={handleContinueGenerate}>
+                  <button
+                    className="btn-retry"
+                    onClick={handleContinueGenerate}
+                  >
                     ▶ 继续生成
                   </button>
                 </div>
@@ -413,6 +547,77 @@ function AIDetachedDialog({
             )}
             <div ref={messagesEndRef} />
           </div>
+
+          {/* 附件选择器 */}
+          {currentNoteId && attachments && attachments.length > 0 && (
+            <div className="attachment-selector">
+              <div className="attachment-selector-header">
+                <button
+                  className="btn-toggle-attachments"
+                  onClick={() => setShowAttachmentList(!showAttachmentList)}
+                >
+                  📎 附件 ({attachments.length})
+                  <span className="toggle-icon">
+                    {showAttachmentList ? '▼' : '▶'}
+                  </span>
+                </button>
+                {selectedAttachments.length > 0 && (
+                  <span className="selected-count">
+                    已选 {selectedAttachments.length} 个
+                  </span>
+                )}
+              </div>
+
+              {showAttachmentList && (
+                <div className="attachment-list">
+                  {attachments.map((att) => (
+                    <div
+                      key={att.id}
+                      className={`attachment-item ${
+                        selectedAttachments.includes(att.id) ? 'selected' : ''
+                      }`}
+                      onClick={() => handleToggleAttachment(att.id)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleToggleAttachment(att.id);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedAttachments.includes(att.id)}
+                        readOnly
+                      />
+                      <span className="attachment-name" title={att.file_name}>
+                        {att.file_name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selectedAttachments.length > 0 && (
+                <div className="selected-attachments">
+                  {attachments
+                    .filter((att) => selectedAttachments.includes(att.id))
+                    .map((att) => (
+                      <span key={att.id} className="attachment-tag">
+                        {att.file_name}
+                        <button
+                          className="remove-tag"
+                          onClick={() => handleRemoveAttachment(att.id)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="chat-input-area">
             {selectedModel?.model_type === 'image' && (
@@ -484,10 +689,17 @@ function AIDetachedDialog({
                 className="btn-primary"
                 onClick={handleSend}
                 disabled={
-                  isGenerating || models.length === 0 || !inputText.trim()
+                  isGenerating ||
+                  isLoadingAttachments ||
+                  models.length === 0 ||
+                  !inputText.trim()
                 }
               >
-                {isGenerating ? '发送中...' : '发送'}
+                {isLoadingAttachments
+                  ? '读取附件中...'
+                  : isGenerating
+                    ? '发送中...'
+                    : '发送'}
               </button>
             </div>
           </div>
