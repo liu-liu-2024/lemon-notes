@@ -533,10 +533,14 @@ function AIPanel({
   const handleSelectAttachmentImage = async (attachment) => {
     try {
       // 读取附件文件
-      const result = await window.electronAPI.attachment.readFile(
-        currentNoteId,
-        attachment.fileName
-      );
+      const result = await window.electronAPI.attachment.readFile({
+        filePath: attachment.file_path,
+        asBase64: true, // 图片需要 base64 格式
+      });
+
+      if (!result.success) {
+        throw new Error(result.error || '读取失败');
+      }
 
       // 设置为参考图
       setReferenceImage(result.content);
