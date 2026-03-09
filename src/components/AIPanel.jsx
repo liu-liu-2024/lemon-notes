@@ -27,6 +27,7 @@ function AIPanel({
   const [lastFailedText, setLastFailedText] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const [referenceImage, setReferenceImage] = useState(null);
+  const [showAttachmentImageList, setShowAttachmentImageList] = useState(false);
   const [showDetachedDialog, setShowDetachedDialog] = useState(false);
   const messagesEndRef = useRef(null);
   const selectedModelIdRef = useRef(null);
@@ -45,6 +46,8 @@ function AIPanel({
   // 切换笔记时清空选中的附件
   useEffect(() => {
     setSelectedAttachments([]);
+    // 切换笔记时清空附件图片列表显示状态
+    setShowAttachmentImageList(false);
   }, [currentNoteId]);
 
   useEffect(() => {
@@ -519,6 +522,29 @@ function AIPanel({
 
   const handleRemoveAttachment = (attachmentId) => {
     setSelectedAttachments((prev) => prev.filter((id) => id !== attachmentId));
+  };
+
+  // 切换附件图片列表显示
+  const handleSelectFromAttachments = () => {
+    setShowAttachmentImageList(!showAttachmentImageList);
+  };
+
+  // 选择附件图片作为参考图
+  const handleSelectAttachmentImage = async (attachment) => {
+    try {
+      // 读取附件文件
+      const result = await window.electronAPI.attachment.readFile(
+        currentNoteId,
+        attachment.fileName
+      );
+
+      // 设置为参考图
+      setReferenceImage(result.content);
+      setShowAttachmentImageList(false);
+    } catch (error) {
+      console.error('读取附件图片失败:', error);
+      setErrorMsg('读取附件图片失败: ' + error.message);
+    }
   };
 
   if (!isVisible) return null;
