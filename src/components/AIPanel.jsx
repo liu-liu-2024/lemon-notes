@@ -33,7 +33,6 @@ function AIPanel({
   const referenceImageInputRef = useRef(null);
   const [selectedAttachments, setSelectedAttachments] = useState([]);
   const [showAttachmentList, setShowAttachmentList] = useState(false);
-  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
 
   // 切换到非图片模型时清除参考图
   useEffect(() => {
@@ -411,32 +410,6 @@ function AIPanel({
     setSelectedAttachments((prev) => prev.filter((id) => id !== attachmentId));
   };
 
-  const handleUploadAttachment = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !currentNoteId || !onAddAttachment) return;
-
-    setIsLoadingAttachments(true);
-    try {
-      const reader = new window.FileReader();
-      reader.onload = async (ev) => {
-        const base64Content = ev.target.result;
-        await onAddAttachment({
-          noteId: currentNoteId,
-          fileName: file.name,
-          content: base64Content,
-          isBase64: true,
-          fileType: file.type,
-          source: 'upload',
-        });
-        setIsLoadingAttachments(false);
-      };
-      reader.readAsDataURL(file);
-    } catch (error) {
-      console.error('Upload attachment error:', error);
-      setIsLoadingAttachments(false);
-    }
-  };
-
   if (!isVisible) return null;
 
   return (
@@ -641,11 +614,19 @@ function AIPanel({
                         selectedAttachments.includes(att.id) ? 'selected' : ''
                       }`}
                       onClick={() => handleToggleAttachment(att.id)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleToggleAttachment(att.id);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
                     >
                       <input
                         type="checkbox"
                         checked={selectedAttachments.includes(att.id)}
-                        onChange={() => {}}
+                        readOnly
                       />
                       <span className="attachment-name" title={att.file_name}>
                         {att.file_name}
