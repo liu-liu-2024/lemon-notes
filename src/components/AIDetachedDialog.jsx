@@ -727,34 +727,41 @@ function AIDetachedDialog({
                         );
                       }
 
-                      return imageAttachments.map((att) => (
-                        <div
-                          key={att.id}
-                          className="attachment-image-item"
-                          onClick={() => handleSelectAttachmentImage(att)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyPress={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleSelectAttachmentImage(att);
-                            }
-                          }}
-                        >
-                          <img
-                            src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(att.file_name)}`}
-                            alt={att.file_name}
-                            className="attachment-image-thumb"
-                            onError={(e) => {
-                              console.error('图片加载失败:', att);
-                              e.target.style.display = 'none';
+                      return imageAttachments.map((att) => {
+                        // 从 file_path 中提取实际的文件名
+                        const actualFileName = att.file_path
+                          ? att.file_path.split(/[/\\]/).pop()
+                          : att.file_name;
+
+                        return (
+                          <div
+                            key={att.id}
+                            className="attachment-image-item"
+                            onClick={() => handleSelectAttachmentImage(att)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyPress={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleSelectAttachmentImage(att);
+                              }
                             }}
-                          />
-                          <span className="attachment-image-name">
-                            {att.file_name}
-                          </span>
-                        </div>
-                      ));
+                          >
+                            <img
+                              src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
+                              alt={att.file_name}
+                              className="attachment-image-thumb"
+                              onError={(e) => {
+                                console.error('图片加载失败:', att);
+                                e.target.style.display = 'none';
+                              }}
+                            />
+                            <span className="attachment-image-name">
+                              {att.file_name}
+                            </span>
+                          </div>
+                        );
+                      });
                     })()}
                   </div>
                 )}
