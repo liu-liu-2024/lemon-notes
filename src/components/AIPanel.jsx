@@ -33,6 +33,7 @@ function AIPanel({
   const referenceImageInputRef = useRef(null);
   const [selectedAttachments, setSelectedAttachments] = useState([]);
   const [showAttachmentList, setShowAttachmentList] = useState(false);
+  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
 
   // 切换到非图片模型时清除参考图
   useEffect(() => {
@@ -71,6 +72,60 @@ function AIPanel({
     }
   }, [selectedModel, pendingText]);
 
+  // 辅助函数：读取附件内容
+  const readAttachmentContent = async (attachment) => {
+    const isImage =
+      attachment.file_type && attachment.file_type.startsWith('image');
+    const isPdf =
+      attachment.file_type === 'application/pdf' ||
+      (attachment.file_name &&
+        attachment.file_name.toLowerCase().endsWith('.pdf'));
+
+    if (isPdf) {
+      // PDF: 提取文本
+      const pdfResult = await window.electronAPI.attachment.extractPdfText({
+        filePath: attachment.file_path,
+      });
+
+      if (pdfResult.success && pdfResult.pages) {
+        let content = pdfResult.pages
+          .map((p) => `[第${p.page}页]\n${p.text}`)
+          .join('\n\n');
+        // 限制内容大小
+        if (content.length > 50000) {
+          content =
+            content.substring(0, 50000) +
+            `\n...(内容已截断，共 ${pdfResult.total_pages} 页)`;
+        }
+        return `--- PDF 文件: ${attachment.file_name} (共 ${pdfResult.total_pages} 页) ---\n${content}`;
+      } else {
+        return `--- PDF 文件: ${attachment.file_name} ---\n(PDF 文本提取失败: ${pdfResult.error || '未知错误'})`;
+      }
+    } else if (isImage) {
+      // 图片：返回文件名提示
+      return `[图片文件: ${attachment.file_name}]（图片内容无法以文本分析，请使用支持多模态的模型）`;
+    } else {
+      // 文本文件：直接读取
+      const readResult = await window.electronAPI.attachment.readFile({
+        filePath: attachment.file_path,
+        asBase64: false,
+      });
+
+      if (readResult.success) {
+        let content = readResult.content;
+        // 限制内容大小
+        if (content.length > 50000) {
+          content =
+            content.substring(0, 50000) +
+            `\n...(内容已截断，原始长度 ${readResult.content.length} 字符)`;
+        }
+        return `--- 文件: ${attachment.file_name} ---\n${content}`;
+      } else {
+        return `--- 文件: ${attachment.file_name} ---\n(读取失败: ${readResult.error})`;
+      }
+    }
+  };
+
   const handleAutoGenerate = async (text) => {
     if (!text.trim()) return;
 
@@ -93,10 +148,38 @@ function AIPanel({
         return;
       }
 
+      // 读取选中附件的内容
+      let attachmentContext = '';
+      if (selectedAttachments.length > 0) {
+        setIsLoadingAttachments(true);
+        try {
+          const selected = attachments.filter((a) =>
+            selectedAttachments.includes(a.id)
+          );
+          const attachmentContents = await Promise.all(
+            selected.map((att) => readAttachmentContent(att))
+          );
+          attachmentContext =
+            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
+        } catch (error) {
+          console.error('读取附件失败:', error);
+          setErrorMsg('读取附件内容失败，请重试');
+          setIsGenerating(false);
+          setIsLoadingAttachments(false);
+          return;
+        } finally {
+          setIsLoadingAttachments(false);
+        }
+      }
+
       // 构建系统提示（如果启用笔记上下文）
       let systemPrompt = '';
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
+      }
+      // 添加附件内容到系统提示
+      if (attachmentContext) {
+        systemPrompt += attachmentContext;
       }
 
       // 调用 AI API（通过主进程）
@@ -264,10 +347,38 @@ function AIPanel({
         return;
       }
 
+      // 读取选中附件的内容
+      let attachmentContext = '';
+      if (selectedAttachments.length > 0) {
+        setIsLoadingAttachments(true);
+        try {
+          const selected = attachments.filter((a) =>
+            selectedAttachments.includes(a.id)
+          );
+          const attachmentContents = await Promise.all(
+            selected.map((att) => readAttachmentContent(att))
+          );
+          attachmentContext =
+            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
+        } catch (error) {
+          console.error('读取附件失败:', error);
+          setErrorMsg('读取附件内容失败，请重试');
+          setIsGenerating(false);
+          setIsLoadingAttachments(false);
+          return;
+        } finally {
+          setIsLoadingAttachments(false);
+        }
+      }
+
       // 构建系统提示（如果启用笔记上下文）
       let systemPrompt = '';
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
+      }
+      // 添加附件内容到系统提示
+      if (attachmentContext) {
+        systemPrompt += attachmentContext;
       }
 
       // 调用 AI API（通过主进程）
@@ -727,10 +838,17 @@ function AIPanel({
                 className="btn-primary"
                 onClick={handleSend}
                 disabled={
-                  isGenerating || models.length === 0 || !inputText.trim()
+                  isGenerating ||
+                  isLoadingAttachments ||
+                  models.length === 0 ||
+                  !inputText.trim()
                 }
               >
-                {isGenerating ? '发送中...' : '发送'}
+                {isLoadingAttachments
+                  ? '读取附件中...'
+                  : isGenerating
+                    ? '发送中...'
+                    : '发送'}
               </button>
             </div>
           </div>
