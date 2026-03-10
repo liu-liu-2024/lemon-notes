@@ -13,6 +13,7 @@ function Sidebar({
   onNoteSelect,
   onNoteCreate,
   onNoteDelete,
+  style,
 }) {
   const [isCreating, setIsCreating] = useState(false);
   const [newThemeName, setNewThemeName] = useState('');
@@ -80,7 +81,7 @@ function Sidebar({
   const isExpanded = (themeId) => expandedThemeId === themeId;
 
   return (
-    <div className="sidebar">
+    <div className="sidebar" style={style}>
       <div className="sidebar-header">
         <h2>🍋 柠檬</h2>
       </div>

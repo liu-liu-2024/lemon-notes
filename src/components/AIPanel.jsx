@@ -16,6 +16,7 @@ function AIPanel({
   attachments,
   onAddAttachment,
   onDeleteAttachment,
+  style,
 }) {
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
@@ -602,7 +603,7 @@ function AIPanel({
 
   return (
     <>
-      <div className="ai-panel">
+      <div className="ai-panel" style={style}>
         <div className="ai-panel-header">
           <h3>AI 对话</h3>
           <div className="header-actions">

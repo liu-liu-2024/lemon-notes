@@ -4,7 +4,6 @@
    ============================================ */
 
 .sidebar {
-  width: 280px;
   height: 100%;
   background: linear-gradient(165deg, #fafaf8 0%, #f5f4f1 100%);
   border-right: 1px solid var(--border-light);
