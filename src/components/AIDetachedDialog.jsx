@@ -32,6 +32,27 @@ function AIDetachedDialog({
   const [selectedAttachments, setSelectedAttachments] = useState([]);
   const [showAttachmentList, setShowAttachmentList] = useState(false);
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
+  const [showModelSelector, setShowModelSelector] = useState(false);
+  const modelSelectorRef = useRef(null);
+
+  // 点击外部关闭模型选择器
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        modelSelectorRef.current &&
+        !modelSelectorRef.current.contains(event.target)
+      ) {
+        setShowModelSelector(false);
+      }
+    };
+
+    if (showModelSelector) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [showModelSelector]);
 
   // 当 isOpen 变为 true 时，同步 initialMessages 到 messages
   useEffect(() => {
@@ -511,6 +532,17 @@ function AIDetachedDialog({
               )}
               <button
                 className="btn-icon"
+                onClick={() => setShowModelSelector(!showModelSelector)}
+                title={
+                  selectedModel
+                    ? `当前模型: ${selectedModel.name}`
+                    : '选择AI模型'
+                }
+              >
+                ⚙️
+              </button>
+              <button
+                className="btn-icon"
                 onClick={handleClearChat}
                 title="清空对话"
               >
@@ -521,6 +553,35 @@ function AIDetachedDialog({
               </button>
             </div>
           </div>
+
+          {/* 模型选择菜单 */}
+          {showModelSelector && (
+            <div className="model-selector-dropdown" ref={modelSelectorRef}>
+              <div className="model-selector-header">选择 AI 模型</div>
+              <div className="model-list">
+                {models.length === 0 ? (
+                  <div className="no-models">请先添加模型</div>
+                ) : (
+                  models.map((model) => (
+                    <div
+                      key={model.id}
+                      className={`model-item ${selectedModel?.id === model.id ? 'selected' : ''}`}
+                      onClick={() => {
+                        setSelectedModel(model);
+                        setShowModelSelector(false);
+                      }}
+                    >
+                      <span className="model-name">{model.name}</span>
+                      <span className="model-provider">{model.provider}</span>
+                      {model.model_type === 'image' && (
+                        <span className="model-type-badge">🖼</span>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="ai-detached-content">
             <div className="chat-messages">
@@ -630,7 +691,7 @@ function AIDetachedDialog({
                 rows={4}
                 disabled={isGenerating || models.length === 0}
               />
-              {/* 紧凑控制栏：附件 + 模型选择 + 参考图按钮 + 操作按钮 */}
+              {/* 紧凑控制栏：附件 + 参考图按钮 + 操作按钮 */}
               <div className="compact-controls-row">
                 {/* 附件选择按钮 */}
                 {currentNoteId && attachments && attachments.length > 0 && (
@@ -644,31 +705,6 @@ function AIDetachedDialog({
                       ` (${selectedAttachments.length})`}
                   </button>
                 )}
-
-                {/* 模型选择器 */}
-                <select
-                  className="compact-model-selector"
-                  value={selectedModel?.id || ''}
-                  onChange={(e) => {
-                    const model = models.find(
-                      (m) => m.id === parseInt(e.target.value)
-                    );
-                    setSelectedModel(model);
-                  }}
-                  disabled={isGenerating}
-                  title="选择 AI 模型"
-                >
-                  {models.length === 0 ? (
-                    <option value="">请先添加模型</option>
-                  ) : (
-                    models.map((model) => (
-                      <option key={model.id} value={model.id}>
-                        {model.name}
-                        {model.model_type === 'image' ? ' 🖼' : ''}
-                      </option>
-                    ))
-                  )}
-                </select>
 
                 {/* 参考图按钮 — 仅图片模型显示 */}
                 {selectedModel?.model_type === 'image' && (

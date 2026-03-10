@@ -37,6 +37,27 @@ function AIPanel({
   const [selectedAttachments, setSelectedAttachments] = useState([]);
   const [showAttachmentList, setShowAttachmentList] = useState(false);
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
+  const [showModelSelector, setShowModelSelector] = useState(false);
+  const modelSelectorRef = useRef(null);
+
+  // 点击外部关闭模型选择器
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        modelSelectorRef.current &&
+        !modelSelectorRef.current.contains(event.target)
+      ) {
+        setShowModelSelector(false);
+      }
+    };
+
+    if (showModelSelector) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [showModelSelector]);
 
   // 切换到非图片模型时清除参考图
   useEffect(() => {
@@ -619,6 +640,15 @@ function AIPanel({
             )}
             <button
               className="btn-icon"
+              onClick={() => setShowModelSelector(!showModelSelector)}
+              title={
+                selectedModel ? `当前模型: ${selectedModel.name}` : '选择AI模型'
+              }
+            >
+              ⚙️
+            </button>
+            <button
+              className="btn-icon"
               onClick={handleDetach}
               title="脱离主界面"
             >
@@ -637,44 +667,36 @@ function AIPanel({
           </div>
         </div>
 
-        <div className="ai-panel-content">
-          <div className="form-group model-selector">
-            <label>AI 模型</label>
-            <select
-              value={selectedModel?.id || ''}
-              onChange={(e) => {
-                const model = models.find(
-                  (m) => m.id === parseInt(e.target.value)
-                );
-                setSelectedModel(model);
-              }}
-              disabled={isGenerating}
-            >
+        {/* 模型选择菜单 */}
+        {showModelSelector && (
+          <div className="model-selector-dropdown" ref={modelSelectorRef}>
+            <div className="model-selector-header">选择 AI 模型</div>
+            <div className="model-list">
               {models.length === 0 ? (
-                <option value="">请先在设置中添加 AI 模型</option>
+                <div className="no-models">请先在设置中添加 AI 模型</div>
               ) : (
                 models.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.name} ({model.provider})
-                    {model.model_type === 'image' ? ' [图片]' : ''}
-                  </option>
+                  <div
+                    key={model.id}
+                    className={`model-item ${selectedModel?.id === model.id ? 'selected' : ''}`}
+                    onClick={() => {
+                      setSelectedModel(model);
+                      setShowModelSelector(false);
+                    }}
+                  >
+                    <span className="model-name">{model.name}</span>
+                    <span className="model-provider">{model.provider}</span>
+                    {model.model_type === 'image' && (
+                      <span className="model-type-badge">🖼</span>
+                    )}
+                  </div>
                 ))
               )}
-            </select>
-            {models.length === 0 && (
-              <p
-                className="hint"
-                style={{
-                  fontSize: '12px',
-                  color: '#9b9a97',
-                  margin: '4px 0 0 0',
-                }}
-              >
-                点击顶部的"⚙️ AI 模型"按钮添加模型
-              </p>
-            )}
+            </div>
           </div>
+        )}
 
+        <div className="ai-panel-content">
           <div className="chat-messages">
             {messages.length === 0 && (
               <div className="empty-chat">
