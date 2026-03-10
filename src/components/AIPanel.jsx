@@ -628,6 +628,15 @@ function AIPanel({
         <div className="ai-panel-header">
           <h3>AI 对话</h3>
           <div className="header-actions">
+            <button
+              className="btn-icon btn-icon-small"
+              onClick={() => setShowModelSelector(!showModelSelector)}
+              title={
+                selectedModel ? `当前模型: ${selectedModel.name}` : '选择AI模型'
+              }
+            >
+              ⚙️
+            </button>
             {noteContent && (
               <label className="context-toggle">
                 <input
@@ -638,15 +647,6 @@ function AIPanel({
                 使用笔记上下文
               </label>
             )}
-            <button
-              className="btn-icon"
-              onClick={() => setShowModelSelector(!showModelSelector)}
-              title={
-                selectedModel ? `当前模型: ${selectedModel.name}` : '选择AI模型'
-              }
-            >
-              ⚙️
-            </button>
             <button
               className="btn-icon"
               onClick={handleDetach}

@@ -74,6 +74,11 @@
   transition: background 0.2s;
 }
 
+.ai-detached-header .btn-icon-small {
+  font-size: 14px;
+  padding: 4px 7px;
+}
+
 .ai-detached-header .btn-icon:hover,
 .ai-detached-header .btn-close:hover {
   background: rgba(0, 0, 0, 0.05);
