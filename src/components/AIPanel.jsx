@@ -1023,21 +1023,19 @@ function AIPanel({
         </div>
       </div>
 
-      {showDetachedDialog && (
-        <AIDetachedDialog
-          isOpen={showDetachedDialog}
-          onClose={handleDetachedClose}
-          initialMessages={messages}
-          initialModel={selectedModel}
-          noteContent={noteContent}
-          onInsert={onInsert}
-          onSaveAsAttachment={onSaveAsAttachment}
-          currentNoteId={currentNoteId}
-          attachments={attachments}
-          onAddAttachment={onAddAttachment}
-          onDeleteAttachment={onDeleteAttachment}
-        />
-      )}
+      <AIDetachedDialog
+        isOpen={showDetachedDialog}
+        onClose={handleDetachedClose}
+        initialMessages={messages}
+        initialModel={selectedModel}
+        noteContent={noteContent}
+        onInsert={onInsert}
+        onSaveAsAttachment={onSaveAsAttachment}
+        currentNoteId={currentNoteId}
+        attachments={attachments}
+        onAddAttachment={onAddAttachment}
+        onDeleteAttachment={onDeleteAttachment}
+      />
     </>
   );
 }

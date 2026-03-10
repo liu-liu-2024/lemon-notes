@@ -37,6 +37,17 @@ function AIDetachedDialog({
   const [showAttachmentList, setShowAttachmentList] = useState(false);
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
 
+  // 当 isOpen 变为 true 时，同步 initialMessages 到 messages
+  useEffect(() => {
+    if (isOpen && initialMessages) {
+      console.log(
+        '[脱离窗口] 窗口打开，同步 initialMessages 到 messages:',
+        initialMessages
+      );
+      setMessages(initialMessages);
+    }
+  }, [isOpen, initialMessages]);
+
   useEffect(() => {
     if (isOpen) {
       loadModels();
