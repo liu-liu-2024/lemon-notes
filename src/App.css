@@ -94,6 +94,37 @@
   min-height: 0;
 }
 
+/* 可拖拽分隔条 */
+.resizer {
+  width: 4px;
+  background: transparent;
+  cursor: col-resize;
+  flex-shrink: 0;
+  position: relative;
+  transition: background 0.2s;
+}
+
+.resizer:hover {
+  background: #4a90e2;
+}
+
+.resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -2px;
+  right: -2px;
+}
+
+.resizer-sidebar {
+  margin: 0;
+}
+
+.resizer-ai-panel {
+  margin: 0;
+}
+
 * {
   box-sizing: border-box;
 }

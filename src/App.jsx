@@ -1,3 +1,4 @@
+/* eslint-env browser */
 import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import NoteEditor from './components/NoteEditor';
@@ -47,7 +48,83 @@ function App() {
       return false;
     }
   });
+
+  // 面板宽度状态
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      const saved = localStorage.getItem('柠檬_sidebarWidth');
+      return saved ? parseInt(saved) : 280;
+    } catch {
+      return 280;
+    }
+  });
+  const [aiPanelWidth, setAiPanelWidth] = useState(() => {
+    try {
+      const saved = localStorage.getItem('柠檬_aiPanelWidth');
+      return saved ? parseInt(saved) : 400;
+    } catch {
+      return 400;
+    }
+  });
+
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
+  const [isResizingAIPanel, setIsResizingAIPanel] = useState(false);
   const editorRef = useRef(null);
+
+  // 保存面板宽度到 localStorage
+  useEffect(() => {
+    localStorage.setItem('柠檬_sidebarWidth', sidebarWidth.toString());
+  }, [sidebarWidth]);
+
+  useEffect(() => {
+    localStorage.setItem('柠檬_aiPanelWidth', aiPanelWidth.toString());
+  }, [aiPanelWidth]);
+
+  // 侧边栏拖拽处理
+  const handleSidebarMouseDown = () => {
+    setIsResizingSidebar(true);
+  };
+
+  // AI面板拖拽处理
+  const handleAIPanelMouseDown = () => {
+    setIsResizingAIPanel(true);
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (isResizingSidebar) {
+        const newWidth = e.clientX;
+        if (newWidth >= 200 && newWidth <= 500) {
+          setSidebarWidth(newWidth);
+        }
+      }
+      if (isResizingAIPanel) {
+        const newWidth = window.innerWidth - e.clientX;
+        if (newWidth >= 300 && newWidth <= 800) {
+          setAiPanelWidth(newWidth);
+        }
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingSidebar(false);
+      setIsResizingAIPanel(false);
+    };
+
+    if (isResizingSidebar || isResizingAIPanel) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [isResizingSidebar, isResizingAIPanel]);
 
   const loadAttachments = async (noteId) => {
     const noteAttachments = await attachmentService.getByNoteId(noteId);
@@ -418,6 +495,7 @@ function App() {
 
       <div className="app-content">
         <Sidebar
+          style={{ width: `${sidebarWidth}px`, flexShrink: 0 }}
           themes={themes}
           selectedTheme={selectedTheme}
           onThemeSelect={handleThemeSelect}
@@ -429,6 +507,10 @@ function App() {
           onNoteSelect={handleNoteSelect}
           onNoteCreate={handleNoteCreate}
           onNoteDelete={handleNoteDelete}
+        />
+        <div
+          className="resizer resizer-sidebar"
+          onMouseDown={handleSidebarMouseDown}
         />
         <NoteEditor
           ref={editorRef}
@@ -455,24 +537,33 @@ function App() {
           }}
           onScreenshot={handleOpenScreenshot}
         />
-        <AIPanel
-          isVisible={showAIPanel}
-          onClose={() => {
-            console.log('[对话框状态] 关闭 AI 面板');
-            console.trace('[对话框状态追踪] setShowAIPanel(false)');
-            setShowAIPanel(false);
-          }}
-          selectedText={selectedText}
-          requestId={aiRequestId}
-          modelsVersion={modelsVersion}
-          noteContent={selectedNote ? selectedNote.content : ''}
-          onInsert={handleInsertContent}
-          onSaveAsAttachment={handleSaveAsAttachment}
-          currentNoteId={selectedNote?.id}
-          attachments={attachments}
-          onAddAttachment={handleAddAttachment}
-          onDeleteAttachment={handleAttachmentDelete}
-        />
+        {showAIPanel && (
+          <>
+            <div
+              className="resizer resizer-ai-panel"
+              onMouseDown={handleAIPanelMouseDown}
+            />
+            <AIPanel
+              style={{ width: `${aiPanelWidth}px`, flexShrink: 0 }}
+              isVisible={showAIPanel}
+              onClose={() => {
+                console.log('[对话框状态] 关闭 AI 面板');
+                console.trace('[对话框状态追踪] setShowAIPanel(false)');
+                setShowAIPanel(false);
+              }}
+              selectedText={selectedText}
+              requestId={aiRequestId}
+              modelsVersion={modelsVersion}
+              noteContent={selectedNote ? selectedNote.content : ''}
+              onInsert={handleInsertContent}
+              onSaveAsAttachment={handleSaveAsAttachment}
+              currentNoteId={selectedNote?.id}
+              attachments={attachments}
+              onAddAttachment={handleAddAttachment}
+              onDeleteAttachment={handleAttachmentDelete}
+            />
+          </>
+        )}
       </div>
 
       <AIModelManager
