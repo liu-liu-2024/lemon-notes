@@ -456,7 +456,12 @@ function AIDetachedDialog({
     }
   };
 
-  if (!isOpen) return null;
+  const handleClose = () => {
+    // 关闭时将当前的 messages 传递回父组件
+    if (onClose) {
+      onClose(messages);
+    }
+  };
 
   return (
     <div className="ai-detached-overlay">
@@ -481,7 +486,7 @@ function AIDetachedDialog({
             >
               🗑️
             </button>
-            <button className="btn-close" onClick={onClose} title="关闭">
+            <button className="btn-close" onClick={handleClose} title="关闭">
               ✕
             </button>
           </div>
@@ -768,7 +773,9 @@ function AIDetachedDialog({
                           >
                             <button
                               className="attachment-image-delete"
-                              onClick={(e) => handleDeleteAttachmentImage(e, att)}
+                              onClick={(e) =>
+                                handleDeleteAttachmentImage(e, att)
+                              }
                               title="删除附件"
                               aria-label="删除附件"
                             >

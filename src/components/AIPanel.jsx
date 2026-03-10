@@ -525,6 +525,14 @@ function AIPanel({
     setShowDetachedDialog(true);
   };
 
+  const handleDetachedClose = (updatedMessages) => {
+    // 关闭脱离窗口时，同步对话内容
+    if (updatedMessages && Array.isArray(updatedMessages)) {
+      setMessages(updatedMessages);
+    }
+    setShowDetachedDialog(false);
+  };
+
   const handleToggleAttachment = (attachmentId) => {
     setSelectedAttachments((prev) => {
       if (prev.includes(attachmentId)) {
@@ -920,7 +928,9 @@ function AIPanel({
                           >
                             <button
                               className="attachment-image-delete"
-                              onClick={(e) => handleDeleteAttachmentImage(e, att)}
+                              onClick={(e) =>
+                                handleDeleteAttachmentImage(e, att)
+                              }
                               title="删除附件"
                               aria-label="删除附件"
                             >
@@ -1008,19 +1018,21 @@ function AIPanel({
         </div>
       </div>
 
-      <AIDetachedDialog
-        isOpen={showDetachedDialog}
-        onClose={() => setShowDetachedDialog(false)}
-        initialMessages={messages}
-        initialModel={selectedModel}
-        noteContent={noteContent}
-        onInsert={onInsert}
-        onSaveAsAttachment={onSaveAsAttachment}
-        currentNoteId={currentNoteId}
-        attachments={attachments}
-        onAddAttachment={onAddAttachment}
-        onDeleteAttachment={onDeleteAttachment}
-      />
+      {showDetachedDialog && (
+        <AIDetachedDialog
+          isOpen={showDetachedDialog}
+          onClose={handleDetachedClose}
+          initialMessages={messages}
+          initialModel={selectedModel}
+          noteContent={noteContent}
+          onInsert={onInsert}
+          onSaveAsAttachment={onSaveAsAttachment}
+          currentNoteId={currentNoteId}
+          attachments={attachments}
+          onAddAttachment={onAddAttachment}
+          onDeleteAttachment={onDeleteAttachment}
+        />
+      )}
     </>
   );
 }
