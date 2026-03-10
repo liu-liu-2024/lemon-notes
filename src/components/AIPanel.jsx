@@ -522,13 +522,18 @@ function AIPanel({
   };
 
   const handleDetach = () => {
+    console.log('[脱离窗口] 打开脱离窗口，当前 messages:', messages);
     setShowDetachedDialog(true);
   };
 
   const handleDetachedClose = (updatedMessages) => {
+    console.log('[脱离窗口] 关闭脱离窗口，接收到的 messages:', updatedMessages);
     // 关闭脱离窗口时，同步对话内容
     if (updatedMessages && Array.isArray(updatedMessages)) {
+      console.log('[脱离窗口] 更新主窗口 messages');
       setMessages(updatedMessages);
+    } else {
+      console.log('[脱离窗口] 未更新主窗口 messages（无效数据）');
     }
     setShowDetachedDialog(false);
   };
