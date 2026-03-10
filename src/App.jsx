@@ -80,6 +80,43 @@ function App() {
     localStorage.setItem('柠檬_aiPanelWidth', aiPanelWidth.toString());
   }, [aiPanelWidth]);
 
+  // 状态监控和恢复机制：定期检查 localStorage 与内存状态是否一致
+  useEffect(() => {
+    const checkInterval = setInterval(() => {
+      try {
+        // 检查 AI 面板状态
+        const savedAIPanel = localStorage.getItem('柠檬_showAIPanel');
+        const currentAIPanel = JSON.stringify(showAIPanel);
+        if (savedAIPanel !== currentAIPanel) {
+          console.warn('[状态监控] AI 面板状态不一致，尝试恢复:', {
+            saved: savedAIPanel,
+            current: currentAIPanel,
+            time: new Date().toISOString()
+          });
+          // 重新写入当前状态
+          localStorage.setItem('柠檬_showAIPanel', currentAIPanel);
+        }
+
+        // 检查附件分析对话框状态
+        const savedAnalyze = localStorage.getItem('柠檬_showAnalyzeDialog');
+        const currentAnalyze = JSON.stringify(showAnalyzeDialog);
+        if (savedAnalyze !== currentAnalyze) {
+          console.warn('[状态监控] 附件分析对话框状态不一致，尝试恢复:', {
+            saved: savedAnalyze,
+            current: currentAnalyze,
+            time: new Date().toISOString()
+          });
+          // 重新写入当前状态
+          localStorage.setItem('柠檬_showAnalyzeDialog', currentAnalyze);
+        }
+      } catch (e) {
+        console.error('[状态监控] 检查失败:', e);
+      }
+    }, 10000); // 每 10 秒检查一次
+
+    return () => clearInterval(checkInterval);
+  }, [showAIPanel, showAnalyzeDialog]);
+
   // 侧边栏拖拽处理
   const handleSidebarMouseDown = () => {
     setIsResizingSidebar(true);
@@ -181,20 +218,46 @@ function App() {
     }
   }, [selectedNote?.id]);
 
-  // 持久化对话框状态
+  // 持久化对话框状态（增强版：添加错误恢复）
   useEffect(() => {
     try {
-      localStorage.setItem('柠檬_showAIPanel', JSON.stringify(showAIPanel));
+      const value = JSON.stringify(showAIPanel);
+      localStorage.setItem('柠檬_showAIPanel', value);
+      // 验证写入是否成功
+      const verified = localStorage.getItem('柠檬_showAIPanel');
+      if (verified !== value) {
+        console.error('AI 面板状态写入验证失败');
+      }
     } catch (e) {
       console.error('保存 AI 面板状态失败:', e);
+      // 尝试清理旧数据后重试
+      try {
+        localStorage.removeItem('柠檬_showAIPanel');
+        localStorage.setItem('柠檬_showAIPanel', JSON.stringify(showAIPanel));
+      } catch (retryError) {
+        console.error('重试保存失败:', retryError);
+      }
     }
   }, [showAIPanel]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('柠檬_showAnalyzeDialog', JSON.stringify(showAnalyzeDialog));
+      const value = JSON.stringify(showAnalyzeDialog);
+      localStorage.setItem('柠檬_showAnalyzeDialog', value);
+      // 验证写入是否成功
+      const verified = localStorage.getItem('柠檬_showAnalyzeDialog');
+      if (verified !== value) {
+        console.error('附件分析对话框状态写入验证失败');
+      }
     } catch (e) {
       console.error('保存附件分析对话框状态失败:', e);
+      // 尝试清理旧数据后重试
+      try {
+        localStorage.removeItem('柠檬_showAnalyzeDialog');
+        localStorage.setItem('柠檬_showAnalyzeDialog', JSON.stringify(showAnalyzeDialog));
+      } catch (retryError) {
+        console.error('重试保存失败:', retryError);
+      }
     }
   }, [showAnalyzeDialog]);
 
