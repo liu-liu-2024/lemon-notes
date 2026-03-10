@@ -713,8 +713,9 @@
 }
 
 .compact-model-selector {
-  flex: 1;
-  min-width: 120px;
+  flex: 0 1 auto;
+  min-width: 100px;
+  max-width: 180px;
   padding: 6px 8px;
   font-size: 12px;
   border: 1px solid var(--border-color, #e0e0e0);
@@ -734,7 +735,7 @@
 }
 
 .btn-compact {
-  padding: 6px 12px;
+  padding: 6px 14px;
   font-size: 12px;
   border: 1px solid var(--border-color, #e0e0e0);
   border-radius: 4px;
@@ -742,6 +743,7 @@
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
+  min-width: 50px;
 }
 
 .btn-compact:hover {
@@ -784,7 +786,7 @@
 
 /* 紧凑附件按钮 */
 .btn-attachments {
-  min-width: 50px;
+  min-width: 55px;
 }
 
 /* 紧凑附件列表 */
