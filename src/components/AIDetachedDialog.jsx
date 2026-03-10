@@ -697,111 +697,119 @@ function AIDetachedDialog({
                 rows={4}
                 disabled={isGenerating || models.length === 0}
               />
-              <div className="input-actions">
-                {messages.length > 0 && (
-                  <button
-                    className="btn-secondary"
-                    onClick={handleInsertToNote}
-                    disabled={isGenerating}
-                  >
-                    插入对话到笔记
-                  </button>
-                )}
-                <button
-                  className="btn-primary"
-                  onClick={handleSend}
-                  disabled={
-                    isGenerating ||
-                    isLoadingAttachments ||
-                    models.length === 0 ||
-                    !inputText.trim()
-                  }
+              {/* 紧凑控制栏：模型选择 + 参考图按钮 + 操作按钮 */}
+              <div className="compact-controls-row">
+                {/* 模型选择器 */}
+                <select
+                  className="compact-model-selector"
+                  value={selectedModel?.id || ''}
+                  onChange={(e) => {
+                    const model = models.find(
+                      (m) => m.id === parseInt(e.target.value)
+                    );
+                    setSelectedModel(model);
+                  }}
+                  disabled={isGenerating}
+                  title="选择 AI 模型"
                 >
-                  {isLoadingAttachments
-                    ? '读取附件中...'
-                    : isGenerating
-                      ? '发送中...'
-                      : '发送'}
-                </button>
+                  {models.length === 0 ? (
+                    <option value="">请先添加模型</option>
+                  ) : (
+                    models.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.name}
+                        {model.model_type === 'image' ? ' 🖼' : ''}
+                      </option>
+                    ))
+                  )}
+                </select>
+
+                {/* 参考图按钮 — 仅图片模型显示 */}
+                {selectedModel?.model_type === 'image' && (
+                  <>
+                    <input
+                      ref={referenceImageInputRef}
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        const reader = new window.FileReader();
+                        reader.onload = (ev) =>
+                          setReferenceImage(ev.target.result);
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+
+                    {!referenceImage && (
+                      <>
+                        <button
+                          className="btn-compact"
+                          onClick={() =>
+                            referenceImageInputRef.current?.click()
+                          }
+                          title="上传参考图"
+                        >
+                          🖼
+                        </button>
+                        <button
+                          className="btn-compact"
+                          onClick={handleSelectFromAttachments}
+                          disabled={
+                            !currentNoteId ||
+                            !attachments ||
+                            attachments.filter(
+                              (att) =>
+                                att.file_type &&
+                                att.file_type.startsWith('image/')
+                            ).length === 0
+                          }
+                          title="从附件选择"
+                        >
+                          📎
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+
+                {/* 操作按钮 */}
+                <div className="compact-actions">
+                  {messages.length > 0 && (
+                    <button
+                      className="btn-compact btn-secondary"
+                      onClick={handleInsertToNote}
+                      disabled={isGenerating}
+                      title="插入对话到笔记"
+                    >
+                      插入
+                    </button>
+                  )}
+                  <button
+                    className="btn-compact btn-primary"
+                    onClick={handleSend}
+                    disabled={
+                      isGenerating ||
+                      isLoadingAttachments ||
+                      models.length === 0 ||
+                      !inputText.trim()
+                    }
+                  >
+                    {isLoadingAttachments
+                      ? '读取中'
+                      : isGenerating
+                        ? '发送中'
+                        : '发送'}
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* 模型选择器 */}
-            <div className="form-group model-selector">
-              <label>AI 模型</label>
-              <select
-                value={selectedModel?.id || ''}
-                onChange={(e) => {
-                  const model = models.find(
-                    (m) => m.id === parseInt(e.target.value)
-                  );
-                  setSelectedModel(model);
-                }}
-                disabled={isGenerating}
-              >
-                {models.length === 0 ? (
-                  <option value="">请先在设置中添加 AI 模型</option>
-                ) : (
-                  models.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name} ({model.provider})
-                      {model.model_type === 'image' ? ' [图片]' : ''}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            {/* 参考图上传区 — 仅图片模型显示 */}
+            {/* 参考图和附件图片列表 */}
             {selectedModel?.model_type === 'image' && (
-              <div className="reference-image-section">
-                {/* 参考图按钮区域 */}
-                <div className="reference-image-buttons">
-                  <input
-                    ref={referenceImageInputRef}
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      const reader = new window.FileReader();
-                      reader.onload = (ev) =>
-                        setReferenceImage(ev.target.result);
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-
-                  {!referenceImage && (
-                    <>
-                      <button
-                        className="btn-reference-image"
-                        onClick={() => referenceImageInputRef.current?.click()}
-                        title="上传参考图（可选）"
-                      >
-                        🖼 上传参考图
-                      </button>
-                      <button
-                        className="btn-select-from-attachments"
-                        onClick={handleSelectFromAttachments}
-                        disabled={
-                          !currentNoteId ||
-                          !attachments ||
-                          attachments.filter(
-                            (att) =>
-                              att.file_type &&
-                              att.file_type.startsWith('image/')
-                          ).length === 0
-                        }
-                        title="从附件选择参考图"
-                      >
-                        📎 从附件选择
-                      </button>
-                    </>
-                  )}
-                </div>
-
+              <>
                 {/* 附件图片列表 */}
                 {showAttachmentImageList && !referenceImage && (
                   <div className="attachment-image-list">
@@ -886,7 +894,7 @@ function AIDetachedDialog({
                     <span className="reference-image-label">参考图已设置</span>
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         </div>

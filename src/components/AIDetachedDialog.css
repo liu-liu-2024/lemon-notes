@@ -701,3 +701,82 @@
   color: var(--ink-500);
   font-size: 13px;
 }
+
+/* 紧凑控制栏样式 */
+.compact-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.compact-model-selector {
+  flex: 1;
+  min-width: 120px;
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.compact-model-selector:hover {
+  border-color: var(--primary-color, #4a90e2);
+}
+
+.compact-model-selector:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-compact {
+  padding: 6px 12px;
+  font-size: 12px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.btn-compact:hover {
+  background: #f0f0f0;
+  border-color: #b0b0b0;
+}
+
+.btn-compact:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-compact.btn-primary {
+  background: var(--primary-color, #4a90e2);
+  color: white;
+  border-color: var(--primary-color, #4a90e2);
+}
+
+.btn-compact.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover, #357abd);
+  border-color: var(--primary-hover, #357abd);
+}
+
+.btn-compact.btn-secondary {
+  background: var(--secondary-color, #6c757d);
+  color: white;
+  border-color: var(--secondary-color, #6c757d);
+}
+
+.btn-compact.btn-secondary:hover:not(:disabled) {
+  background: var(--secondary-hover, #5a6268);
+  border-color: var(--secondary-hover, #5a6268);
+}
+
+.compact-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
