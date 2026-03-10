@@ -84,30 +84,36 @@ function App() {
   useEffect(() => {
     const checkInterval = setInterval(() => {
       try {
-        // 检查 AI 面板状态
+        // 检查 AI 面板状态（确保只处理布尔值）
         const savedAIPanel = localStorage.getItem('柠檬_showAIPanel');
-        const currentAIPanel = JSON.stringify(showAIPanel);
-        if (savedAIPanel !== currentAIPanel) {
+        const currentAIPanel = String(Boolean(showAIPanel));
+        const expectedValue = JSON.stringify(Boolean(showAIPanel));
+
+        if (savedAIPanel !== expectedValue) {
           console.warn('[状态监控] AI 面板状态不一致，尝试恢复:', {
             saved: savedAIPanel,
+            expected: expectedValue,
             current: currentAIPanel,
             time: new Date().toISOString()
           });
           // 重新写入当前状态
-          localStorage.setItem('柠檬_showAIPanel', currentAIPanel);
+          localStorage.setItem('柠檬_showAIPanel', expectedValue);
         }
 
-        // 检查附件分析对话框状态
+        // 检查附件分析对话框状态（确保只处理布尔值）
         const savedAnalyze = localStorage.getItem('柠檬_showAnalyzeDialog');
-        const currentAnalyze = JSON.stringify(showAnalyzeDialog);
-        if (savedAnalyze !== currentAnalyze) {
+        const currentAnalyze = String(Boolean(showAnalyzeDialog));
+        const expectedAnalyze = JSON.stringify(Boolean(showAnalyzeDialog));
+
+        if (savedAnalyze !== expectedAnalyze) {
           console.warn('[状态监控] 附件分析对话框状态不一致，尝试恢复:', {
             saved: savedAnalyze,
+            expected: expectedAnalyze,
             current: currentAnalyze,
             time: new Date().toISOString()
           });
           // 重新写入当前状态
-          localStorage.setItem('柠檬_showAnalyzeDialog', currentAnalyze);
+          localStorage.setItem('柠檬_showAnalyzeDialog', expectedAnalyze);
         }
       } catch (e) {
         console.error('[状态监控] 检查失败:', e);
