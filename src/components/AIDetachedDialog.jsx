@@ -16,14 +16,9 @@ function AIDetachedDialog({
   onAddAttachment,
   onDeleteAttachment,
 }) {
-  console.log(
-    '[脱离窗口] AIDetachedDialog 渲染，initialMessages:',
-    initialMessages
-  );
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(initialModel);
   const [messages, setMessages] = useState(initialMessages || []);
-  console.log('[脱离窗口] AIDetachedDialog 初始化后，messages:', messages);
   const [inputText, setInputText] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [useNoteContext, setUseNoteContext] = useState(false);
@@ -41,10 +36,6 @@ function AIDetachedDialog({
   // 当 isOpen 变为 true 时，同步 initialMessages 到 messages
   useEffect(() => {
     if (isOpen && initialMessages) {
-      console.log(
-        '[脱离窗口] 窗口打开，同步 initialMessages 到 messages:',
-        initialMessages
-      );
       setMessages(initialMessages);
     }
   }, [isOpen, initialMessages]);
@@ -474,7 +465,6 @@ function AIDetachedDialog({
   };
 
   const handleClose = () => {
-    console.log('[脱离窗口] 关闭按钮被点击，当前 messages:', messages);
     // 关闭时将当前的 messages 传递回父组件
     if (onClose) {
       onClose(messages);
