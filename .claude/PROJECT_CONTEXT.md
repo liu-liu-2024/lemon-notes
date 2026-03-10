@@ -1,6 +1,6 @@
-# 柠檬项目上下文文档
+# 柠檬 🍋 - 项目上下文文档
 
-> 最后更新：2026-03-05
+> 最后更新：2026-03-10
 > 此文档由 project-context skill 自动生成，用于帮助 AI 助手快速了解项目结构
 
 ## 项目概览
@@ -184,6 +184,20 @@
   - `selectedNote` - 当前选中的笔记
   - `showAIPanel` - AI 面板显示状态
   - `attachments` - 附件列表
+  - `sidebarWidth` - 侧边栏宽度（默认 280px，范围 200-500px）
+  - `aiPanelWidth` - AI 面板宽度（默认 400px，范围 300-800px）
+  - `isResizingSidebar` - 侧边栏调整状态
+  - `isResizingAIPanel` - AI 面板调整状态
+- **主要功能**：
+  - 全局状态管理
+  - 组件协调和通信
+  - 面板宽度拖拽调整
+  - 状态持久化（localStorage）
+- **UI 交互**（2026-03-10）：
+  - 侧边栏和 AI 面板之间有可拖拽的分界线
+  - 拖拽分界线可调整面板宽度
+  - 宽度限制：侧边栏 200-500px，AI 面板 300-800px
+  - 宽度状态自动保存到 localStorage
 - **子组件**：Sidebar, NoteEditor, AIPanel, AIModelManager, AttachmentAnalyzeDialog, ScreenshotDialog
 - **使用位置**：应用入口
 
@@ -199,6 +213,12 @@
   - `onThemeSelect` - 主题选择回调
   - `onThemeCreate` - 主题创建回调
   - `onNoteCreate` - 笔记创建回调
+  - `style` - 自定义样式（用于动态宽度）
+- **UI 优化**（2026-03-10）：
+  - 可拖拽调整侧边栏宽度（200-500px）
+  - 宽度状态持久化到 localStorage
+  - 减小标题字体和内边距以节省空间
+  - 主题项和笔记项内边距优化
 - **使用位置**：App 组件
 
 #### NoteEditor
@@ -219,6 +239,13 @@
   - AI 辅助生成
   - 附件管理
   - 截图功能
+  - 工具栏折叠/展开功能
+- **UI 优化**（2026-03-10）：
+  - 工具栏可折叠，节省空间
+  - 减小笔记标题字体（20px）和字重（600）
+  - 减小编辑器头部内边距
+  - 工具栏按钮尺寸优化（30px）
+  - 折叠状态持久化到 localStorage
 - **使用位置**：App 组件
 - **暴露方法**（通过 ref）：
   - `insertContent(content)` - 插入内容
@@ -236,15 +263,26 @@
   - `noteContent` - 笔记内容（作为上下文）
   - `onInsert` - 插入内容回调
   - `onSaveAsAttachment` - 保存为附件回调
+  - `currentNoteId` - 当前笔记 ID
+  - `attachments` - 附件列表
+  - `style` - 自定义样式（用于动态宽度）
 - **主要功能**：
   - 多轮 AI 对话
   - 文本生成
-  - 图片生成
-  - 参考图片上传
+  - 图片生成（支持多个参考图片）
+  - 参考图片上传和从附件选择
+  - 附件内容分析（支持 PDF、图片、文本文件）
   - 笔记上下文支持
   - 内容插入到笔记
   - 保存为附件
   - 独立窗口模式
+  - 齿轮图标模型选择器（下拉菜单）
+  - 可拖拽调整面板宽度（200-500px）
+- **UI 优化**（2026-03-10）：
+  - 模型选择改为右上角齿轮图标
+  - 点击齿轮显示下拉菜单选择模型
+  - 面板宽度可通过拖拽分界线调整
+  - 宽度状态持久化到 localStorage
 - **使用位置**：App 组件
 
 #### AIModelManager
@@ -320,12 +358,28 @@
 #### AIDetachedDialog
 
 - **文件路径**：`src/components/AIDetachedDialog.jsx`
-- **功能描述**：独立 AI 对话窗口
+- **功能描述**：独立 AI 对话窗口，可拖拽和调整大小
 - **主要 Props**：
   - `isOpen` - 窗口打开状态
   - `onClose` - 关闭回调
   - `initialMessages` - 初始消息列表
-  - `selectedModel` - 选中的模型
+  - `initialModel` - 初始选中的模型
+  - `noteContent` - 笔记内容
+  - `onInsert` - 插入内容回调
+  - `onSaveAsAttachment` - 保存为附件回调
+  - `currentNoteId` - 当前笔记 ID
+  - `attachments` - 附件列表
+- **主要功能**：
+  - 独立窗口模式（使用 react-rnd）
+  - 多轮 AI 对话
+  - 支持多个参考图片
+  - 附件内容分析
+  - 齿轮图标模型选择器
+  - 紧凑控制栏设计
+- **UI 优化**（2026-03-10）：
+  - 模型选择改为右上角齿轮图标
+  - 紧凑控制栏布局
+  - 齿轮图标缩小（14px）
 - **使用位置**：AIPanel 组件
 
 ### 工具组件
@@ -604,6 +658,12 @@ npm run lemon:feature   # 功能开发
 
 ## 更新日志
 
+- 2026-03-10 - 更新项目上下文
+  - 添加 AI 模型选择器优化：齿轮图标和下拉菜单设计
+  - 添加可拖拽调整面板宽度功能（侧边栏和 AI 面板）
+  - 添加多参考图片支持
+  - 优化界面布局，减小标题和工具栏尺寸
+  - 添加工具栏折叠功能
 - 2026-03-05 - 初始创建，包含完整的项目结构和组件说明
 - 2026-03-05 - 更新 AttachmentAnalyzeDialog 组件说明，添加可拖动、可调整大小、可停靠等交互特性
 - 包含功能模块、组件清单、服务和工具的详细描述
