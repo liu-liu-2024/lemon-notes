@@ -27,7 +27,7 @@ function AIPanel({
   const [errorMsg, setErrorMsg] = useState(null);
   const [lastFailedText, setLastFailedText] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
-  const [referenceImage, setReferenceImage] = useState(null);
+  const [referenceImages, setReferenceImages] = useState([]);
   const [showAttachmentImageList, setShowAttachmentImageList] = useState(false);
   const [showDetachedDialog, setShowDetachedDialog] = useState(false);
   const messagesEndRef = useRef(null);
@@ -40,7 +40,7 @@ function AIPanel({
   // 切换到非图片模型时清除参考图
   useEffect(() => {
     if (selectedModel?.model_type !== 'image') {
-      setReferenceImage(null);
+      setReferenceImages([]);
     }
   }, [selectedModel?.model_type]);
 
@@ -50,7 +50,7 @@ function AIPanel({
     // 切换笔记时清空附件图片列表显示状态
     setShowAttachmentImageList(false);
     // 切换笔记时清空参考图
-    setReferenceImage(null);
+    setReferenceImages([]);
   }, [currentNoteId]);
 
   useEffect(() => {
@@ -198,10 +198,12 @@ function AIPanel({
         messages: [userMessage],
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' &&
-          referenceImage &&
-          referenceImage.trim()
-            ? referenceImage
+          selectedModel.model_type === 'image' && referenceImages.length > 0
+            ? referenceImages[0]
+            : undefined,
+        referenceImages:
+          selectedModel.model_type === 'image' && referenceImages.length > 1
+            ? referenceImages
             : undefined,
       });
 
@@ -304,10 +306,12 @@ function AIPanel({
         messages: newMessages,
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' &&
-          referenceImage &&
-          referenceImage.trim()
-            ? referenceImage
+          selectedModel.model_type === 'image' && referenceImages.length > 0
+            ? referenceImages[0]
+            : undefined,
+        referenceImages:
+          selectedModel.model_type === 'image' && referenceImages.length > 1
+            ? referenceImages
             : undefined,
       });
 
@@ -405,10 +409,12 @@ function AIPanel({
         messages: newMessages,
         systemPrompt: systemPrompt,
         referenceImage:
-          selectedModel.model_type === 'image' &&
-          referenceImage &&
-          referenceImage.trim()
-            ? referenceImage
+          selectedModel.model_type === 'image' && referenceImages.length > 0
+            ? referenceImages[0]
+            : undefined,
+        referenceImages:
+          selectedModel.model_type === 'image' && referenceImages.length > 1
+            ? referenceImages
             : undefined,
       });
 
@@ -565,8 +571,8 @@ function AIPanel({
         throw new Error(result.error || '读取失败');
       }
 
-      // 设置为参考图
-      setReferenceImage(result.content);
+      // 添加到参考图列表
+      setReferenceImages((prev) => [...prev, result.content]);
       setShowAttachmentImageList(false);
     } catch (error) {
       console.error('读取附件图片失败:', error);
@@ -855,42 +861,40 @@ function AIPanel({
                       if (!file) return;
                       const reader = new window.FileReader();
                       reader.onload = (ev) =>
-                        setReferenceImage(ev.target.result);
+                        setReferenceImages((prev) => [
+                          ...prev,
+                          ev.target.result,
+                        ]);
                       reader.readAsDataURL(file);
                     }}
                   />
 
-                  {!referenceImage && (
-                    <>
-                      <button
-                        className="btn-reference-image"
-                        onClick={() => referenceImageInputRef.current?.click()}
-                        title="上传参考图（可选）"
-                      >
-                        🖼 上传参考图
-                      </button>
-                      <button
-                        className="btn-select-from-attachments"
-                        onClick={handleSelectFromAttachments}
-                        disabled={
-                          !currentNoteId ||
-                          !attachments ||
-                          attachments.filter(
-                            (att) =>
-                              att.file_type &&
-                              att.file_type.startsWith('image/')
-                          ).length === 0
-                        }
-                        title="从附件选择参考图"
-                      >
-                        📎 从附件选择
-                      </button>
-                    </>
-                  )}
+                  <button
+                    className="btn-reference-image"
+                    onClick={() => referenceImageInputRef.current?.click()}
+                    title="上传参考图（可选）"
+                  >
+                    🖼 上传参考图
+                  </button>
+                  <button
+                    className="btn-select-from-attachments"
+                    onClick={handleSelectFromAttachments}
+                    disabled={
+                      !currentNoteId ||
+                      !attachments ||
+                      attachments.filter(
+                        (att) =>
+                          att.file_type && att.file_type.startsWith('image/')
+                      ).length === 0
+                    }
+                    title="从附件选择参考图"
+                  >
+                    📎 从附件选择
+                  </button>
                 </div>
 
                 {/* 附件图片列表 */}
-                {showAttachmentImageList && !referenceImage && (
+                {showAttachmentImageList && (
                   <div className="attachment-image-list">
                     {(() => {
                       const imageAttachments = attachments.filter(
@@ -956,21 +960,28 @@ function AIPanel({
                 )}
 
                 {/* 参考图预览 */}
-                {referenceImage && (
-                  <div className="reference-image-preview">
-                    <img
-                      src={referenceImage}
-                      alt="参考图"
-                      className="reference-image-thumb"
-                    />
-                    <button
-                      className="reference-image-remove"
-                      onClick={() => setReferenceImage(null)}
-                      title="移除参考图"
-                    >
-                      ×
-                    </button>
-                    <span className="reference-image-label">参考图已设置</span>
+                {referenceImages.length > 0 && (
+                  <div className="reference-images-preview">
+                    {referenceImages.map((img, index) => (
+                      <div key={index} className="reference-image-item">
+                        <img
+                          src={img}
+                          alt={`参考图 ${index + 1}`}
+                          className="reference-image-thumb"
+                        />
+                        <button
+                          className="reference-image-remove"
+                          onClick={() =>
+                            setReferenceImages((prev) =>
+                              prev.filter((_, i) => i !== index)
+                            )
+                          }
+                          title="移除参考图"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
