@@ -635,10 +635,9 @@ function AIDetachedDialog({
                     onClick={() => setShowAttachmentList(!showAttachmentList)}
                     title={`附件 (${attachments.length}个)${selectedAttachments.length > 0 ? ` - 已选${selectedAttachments.length}个` : ''}`}
                   >
-                    📎{' '}
-                    {selectedAttachments.length > 0
-                      ? selectedAttachments.length
-                      : attachments.length}
+                    📎 附件
+                    {selectedAttachments.length > 0 &&
+                      ` (${selectedAttachments.length})`}
                   </button>
                 )}
 
@@ -689,16 +688,16 @@ function AIDetachedDialog({
                     {!referenceImage && (
                       <>
                         <button
-                          className="btn-compact"
+                          className="btn-compact btn-reference"
                           onClick={() =>
                             referenceImageInputRef.current?.click()
                           }
                           title="上传参考图"
                         >
-                          🖼
+                          🖼 上传
                         </button>
                         <button
-                          className="btn-compact"
+                          className="btn-compact btn-select"
                           onClick={handleSelectFromAttachments}
                           disabled={
                             !currentNoteId ||
@@ -711,7 +710,7 @@ function AIDetachedDialog({
                           }
                           title="从附件选择"
                         >
-                          📎
+                          📎 选择
                         </button>
                       </>
                     )}

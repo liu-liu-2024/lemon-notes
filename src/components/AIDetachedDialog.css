@@ -786,7 +786,12 @@
 
 /* 紧凑附件按钮 */
 .btn-attachments {
-  min-width: 55px;
+  min-width: 70px;
+}
+
+.btn-reference,
+.btn-select {
+  min-width: 65px;
 }
 
 /* 紧凑附件列表 */
