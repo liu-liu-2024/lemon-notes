@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Rnd } from 'react-rnd';
 import { aiModelService, apiKeyService } from '../services/dataService';
 import './AIDetachedDialog.css';
 
@@ -484,403 +485,424 @@ function AIDetachedDialog({
 
   return (
     <div className="ai-detached-overlay">
-      <div className="ai-detached-dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="ai-detached-header">
-          <h2>AI 对话 - 独立窗口</h2>
-          <div className="header-actions">
-            {noteContent && (
-              <label className="context-toggle">
-                <input
-                  type="checkbox"
-                  checked={useNoteContext}
-                  onChange={(e) => setUseNoteContext(e.target.checked)}
-                />
-                使用笔记上下文
-              </label>
-            )}
-            <button
-              className="btn-icon"
-              onClick={handleClearChat}
-              title="清空对话"
-            >
-              🗑️
-            </button>
-            <button className="btn-close" onClick={handleClose} title="关闭">
-              ✕
-            </button>
-          </div>
-        </div>
-
-        <div className="ai-detached-content">
-          <div className="form-group model-selector">
-            <label>AI 模型</label>
-            <select
-              value={selectedModel?.id || ''}
-              onChange={(e) => {
-                const model = models.find(
-                  (m) => m.id === parseInt(e.target.value)
-                );
-                setSelectedModel(model);
-              }}
-              disabled={isGenerating}
-            >
-              {models.length === 0 ? (
-                <option value="">请先在设置中添加 AI 模型</option>
-              ) : (
-                models.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.name} ({model.provider})
-                    {model.model_type === 'image' ? ' [图片]' : ''}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          <div className="chat-messages">
-            {messages.length === 0 && (
-              <div className="empty-chat">
-                <p>开始与 AI 对话...</p>
-                {noteContent && (
-                  <p className="hint">
-                    提示：可以启用"使用笔记上下文"来基于当前笔记内容对话
-                  </p>
-                )}
-              </div>
-            )}
-            {messages.map((msg, index) => (
-              <div key={index} className={`message ${msg.role}`}>
-                <div className="message-role">
-                  {msg.role === 'user' ? '我' : 'AI'}
-                </div>
-                {msg.type === 'image' ? (
-                  <div className="message-content">
-                    <img
-                      className="message-image"
-                      src={msg.content}
-                      alt="AI 生成的图片"
-                    />
-                  </div>
-                ) : (
-                  <div className="message-content">{msg.content}</div>
-                )}
-                {msg.role === 'assistant' && (
-                  <div className="message-actions">
-                    <button
-                      className="btn-insert-single"
-                      onClick={() =>
-                        handleInsertSingleMessage(msg.content, msg.type)
-                      }
-                      title="插入此回复到笔记"
-                    >
-                      ➕ 插入
-                    </button>
-                    {currentNoteId && onSaveAsAttachment && (
-                      <button
-                        className="btn-save-attachment"
-                        onClick={() =>
-                          handleSaveAsAttachmentClick(msg.content, msg.type)
-                        }
-                        title="保存为附件"
-                      >
-                        💾 保存
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-            {isGenerating && (
-              <div className="message assistant">
-                <div className="message-role">AI</div>
-                <div className="message-content typing">
-                  {selectedModel?.model_type === 'image'
-                    ? '正在生成图片...'
-                    : '正在思考...'}
-                </div>
-              </div>
-            )}
-            {isTruncated && !isGenerating && (
-              <div className="message truncated-warning">
-                <div className="message-content">
-                  内容未生成完整，已达到模型输出上限。
-                </div>
-                <div className="error-actions">
-                  <button
-                    className="btn-retry"
-                    onClick={handleContinueGenerate}
-                  >
-                    ▶ 继续生成
-                  </button>
-                </div>
-              </div>
-            )}
-            {errorMsg && !isGenerating && (
-              <div className="message error">
-                <div className="message-content">{errorMsg}</div>
-                <div className="error-actions">
-                  <button
-                    className="btn-dismiss"
-                    onClick={() => setErrorMsg(null)}
-                  >
-                    关闭
-                  </button>
-                </div>
-              </div>
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* 附件选择器 */}
-          {currentNoteId && attachments && attachments.length > 0 && (
-            <div className="attachment-selector">
-              <div className="attachment-selector-header">
-                <button
-                  className="btn-toggle-attachments"
-                  onClick={() => setShowAttachmentList(!showAttachmentList)}
-                >
-                  📎 附件 ({attachments.length})
-                  <span className="toggle-icon">
-                    {showAttachmentList ? '▼' : '▶'}
-                  </span>
-                </button>
-                {selectedAttachments.length > 0 && (
-                  <span className="selected-count">
-                    已选 {selectedAttachments.length} 个
-                  </span>
-                )}
-              </div>
-
-              {showAttachmentList && (
-                <div className="attachment-list">
-                  {attachments.map((att) => (
-                    <div
-                      key={att.id}
-                      className={`attachment-item ${
-                        selectedAttachments.includes(att.id) ? 'selected' : ''
-                      }`}
-                      onClick={() => handleToggleAttachment(att.id)}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleToggleAttachment(att.id);
-                        }
-                      }}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedAttachments.includes(att.id)}
-                        readOnly
-                      />
-                      <span className="attachment-name" title={att.file_name}>
-                        {att.file_name}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {selectedAttachments.length > 0 && (
-                <div className="selected-attachments">
-                  {attachments
-                    .filter((att) => selectedAttachments.includes(att.id))
-                    .map((att) => (
-                      <span key={att.id} className="attachment-tag">
-                        {att.file_name}
-                        <button
-                          className="remove-tag"
-                          onClick={() => handleRemoveAttachment(att.id)}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="chat-input-area">
-            {/* 参考图上传区 — 仅图片模型显示 */}
-            {selectedModel?.model_type === 'image' && (
-              <div className="reference-image-row">
-                {/* 参考图按钮区域 */}
-                <div className="reference-image-buttons">
+      <Rnd
+        default={{
+          x: window.innerWidth * 0.05,
+          y: window.innerHeight * 0.075,
+          width: Math.min(1400, window.innerWidth * 0.9),
+          height: window.innerHeight * 0.85,
+        }}
+        minWidth={600}
+        minHeight={400}
+        bounds="parent"
+        dragHandleClassName="ai-detached-header"
+        className="ai-detached-rnd"
+      >
+        <div
+          className="ai-detached-dialog"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="ai-detached-header">
+            <h2>AI 对话 - 独立窗口</h2>
+            <div className="header-actions">
+              {noteContent && (
+                <label className="context-toggle">
                   <input
-                    ref={referenceImageInputRef}
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      const reader = new window.FileReader();
-                      reader.onload = (ev) =>
-                        setReferenceImage(ev.target.result);
-                      reader.readAsDataURL(file);
-                    }}
+                    type="checkbox"
+                    checked={useNoteContext}
+                    onChange={(e) => setUseNoteContext(e.target.checked)}
                   />
-
-                  {!referenceImage && (
-                    <>
-                      <button
-                        className="btn-reference-image"
-                        onClick={() => referenceImageInputRef.current?.click()}
-                        title="上传参考图（可选）"
-                      >
-                        🖼 上传参考图
-                      </button>
-                      <button
-                        className="btn-select-from-attachments"
-                        onClick={handleSelectFromAttachments}
-                        disabled={
-                          !currentNoteId ||
-                          !attachments ||
-                          attachments.filter(
-                            (att) =>
-                              att.file_type &&
-                              att.file_type.startsWith('image/')
-                          ).length === 0
-                        }
-                        title="从附件选择参考图"
-                      >
-                        📎 从附件选择
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {/* 附件图片列表 */}
-                {showAttachmentImageList && !referenceImage && (
-                  <div className="attachment-image-list">
-                    {(() => {
-                      const imageAttachments = attachments.filter(
-                        (att) =>
-                          att.file_type && att.file_type.startsWith('image/')
-                      );
-
-                      if (imageAttachments.length === 0) {
-                        return (
-                          <div className="no-image-attachments">
-                            当前笔记没有图片附件
-                          </div>
-                        );
-                      }
-
-                      return imageAttachments.map((att) => {
-                        // 从 file_path 中提取实际的文件名
-                        const actualFileName = att.file_path
-                          ? att.file_path.split(/[/\\]/).pop()
-                          : att.file_name;
-
-                        return (
-                          <div
-                            key={att.id}
-                            className="attachment-image-item"
-                            onClick={() => handleSelectAttachmentImage(att)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyPress={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                handleSelectAttachmentImage(att);
-                              }
-                            }}
-                          >
-                            <button
-                              className="attachment-image-delete"
-                              onClick={(e) =>
-                                handleDeleteAttachmentImage(e, att)
-                              }
-                              title="删除附件"
-                              aria-label="删除附件"
-                            >
-                              ×
-                            </button>
-                            <img
-                              src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
-                              alt={att.file_name}
-                              className="attachment-image-thumb"
-                              onError={(e) => {
-                                console.error('图片加载失败:', att);
-                                e.target.style.display = 'none';
-                              }}
-                            />
-                            <span className="attachment-image-name">
-                              {att.file_name}
-                            </span>
-                          </div>
-                        );
-                      });
-                    })()}
-                  </div>
-                )}
-
-                {/* 参考图预览 */}
-                {referenceImage && (
-                  <div className="reference-image-preview">
-                    <img
-                      src={referenceImage}
-                      alt="参考图"
-                      className="reference-image-thumb"
-                    />
-                    <button
-                      className="reference-image-remove"
-                      onClick={() => setReferenceImage(null)}
-                      title="移除参考图"
-                    >
-                      ×
-                    </button>
-                    <span className="reference-image-label">参考图已设置</span>
-                  </div>
-                )}
-              </div>
-            )}
-            <textarea
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder={
-                selectedModel?.model_type === 'image'
-                  ? '描述你想生成的图片... (Enter 发送)'
-                  : '输入消息... (Enter 发送, Shift+Enter 换行)'
-              }
-              rows={4}
-              disabled={isGenerating || models.length === 0}
-            />
-            <div className="input-actions">
-              {messages.length > 0 && (
-                <button
-                  className="btn-secondary"
-                  onClick={handleInsertToNote}
-                  disabled={isGenerating}
-                >
-                  插入对话到笔记
-                </button>
+                  使用笔记上下文
+                </label>
               )}
               <button
-                className="btn-primary"
-                onClick={handleSend}
-                disabled={
-                  isGenerating ||
-                  isLoadingAttachments ||
-                  models.length === 0 ||
-                  !inputText.trim()
-                }
+                className="btn-icon"
+                onClick={handleClearChat}
+                title="清空对话"
               >
-                {isLoadingAttachments
-                  ? '读取附件中...'
-                  : isGenerating
-                    ? '发送中...'
-                    : '发送'}
+                🗑️
+              </button>
+              <button className="btn-close" onClick={handleClose} title="关闭">
+                ✕
               </button>
             </div>
           </div>
+
+          <div className="ai-detached-content">
+            <div className="form-group model-selector">
+              <label>AI 模型</label>
+              <select
+                value={selectedModel?.id || ''}
+                onChange={(e) => {
+                  const model = models.find(
+                    (m) => m.id === parseInt(e.target.value)
+                  );
+                  setSelectedModel(model);
+                }}
+                disabled={isGenerating}
+              >
+                {models.length === 0 ? (
+                  <option value="">请先在设置中添加 AI 模型</option>
+                ) : (
+                  models.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name} ({model.provider})
+                      {model.model_type === 'image' ? ' [图片]' : ''}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="chat-messages">
+              {messages.length === 0 && (
+                <div className="empty-chat">
+                  <p>开始与 AI 对话...</p>
+                  {noteContent && (
+                    <p className="hint">
+                      提示：可以启用"使用笔记上下文"来基于当前笔记内容对话
+                    </p>
+                  )}
+                </div>
+              )}
+              {messages.map((msg, index) => (
+                <div key={index} className={`message ${msg.role}`}>
+                  <div className="message-role">
+                    {msg.role === 'user' ? '我' : 'AI'}
+                  </div>
+                  {msg.type === 'image' ? (
+                    <div className="message-content">
+                      <img
+                        className="message-image"
+                        src={msg.content}
+                        alt="AI 生成的图片"
+                      />
+                    </div>
+                  ) : (
+                    <div className="message-content">{msg.content}</div>
+                  )}
+                  {msg.role === 'assistant' && (
+                    <div className="message-actions">
+                      <button
+                        className="btn-insert-single"
+                        onClick={() =>
+                          handleInsertSingleMessage(msg.content, msg.type)
+                        }
+                        title="插入此回复到笔记"
+                      >
+                        ➕ 插入
+                      </button>
+                      {currentNoteId && onSaveAsAttachment && (
+                        <button
+                          className="btn-save-attachment"
+                          onClick={() =>
+                            handleSaveAsAttachmentClick(msg.content, msg.type)
+                          }
+                          title="保存为附件"
+                        >
+                          💾 保存
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {isGenerating && (
+                <div className="message assistant">
+                  <div className="message-role">AI</div>
+                  <div className="message-content typing">
+                    {selectedModel?.model_type === 'image'
+                      ? '正在生成图片...'
+                      : '正在思考...'}
+                  </div>
+                </div>
+              )}
+              {isTruncated && !isGenerating && (
+                <div className="message truncated-warning">
+                  <div className="message-content">
+                    内容未生成完整，已达到模型输出上限。
+                  </div>
+                  <div className="error-actions">
+                    <button
+                      className="btn-retry"
+                      onClick={handleContinueGenerate}
+                    >
+                      ▶ 继续生成
+                    </button>
+                  </div>
+                </div>
+              )}
+              {errorMsg && !isGenerating && (
+                <div className="message error">
+                  <div className="message-content">{errorMsg}</div>
+                  <div className="error-actions">
+                    <button
+                      className="btn-dismiss"
+                      onClick={() => setErrorMsg(null)}
+                    >
+                      关闭
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* 附件选择器 */}
+            {currentNoteId && attachments && attachments.length > 0 && (
+              <div className="attachment-selector">
+                <div className="attachment-selector-header">
+                  <button
+                    className="btn-toggle-attachments"
+                    onClick={() => setShowAttachmentList(!showAttachmentList)}
+                  >
+                    📎 附件 ({attachments.length})
+                    <span className="toggle-icon">
+                      {showAttachmentList ? '▼' : '▶'}
+                    </span>
+                  </button>
+                  {selectedAttachments.length > 0 && (
+                    <span className="selected-count">
+                      已选 {selectedAttachments.length} 个
+                    </span>
+                  )}
+                </div>
+
+                {showAttachmentList && (
+                  <div className="attachment-list">
+                    {attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className={`attachment-item ${
+                          selectedAttachments.includes(att.id) ? 'selected' : ''
+                        }`}
+                        onClick={() => handleToggleAttachment(att.id)}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleToggleAttachment(att.id);
+                          }
+                        }}
+                        role="button"
+                        tabIndex={0}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedAttachments.includes(att.id)}
+                          readOnly
+                        />
+                        <span className="attachment-name" title={att.file_name}>
+                          {att.file_name}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {selectedAttachments.length > 0 && (
+                  <div className="selected-attachments">
+                    {attachments
+                      .filter((att) => selectedAttachments.includes(att.id))
+                      .map((att) => (
+                        <span key={att.id} className="attachment-tag">
+                          {att.file_name}
+                          <button
+                            className="remove-tag"
+                            onClick={() => handleRemoveAttachment(att.id)}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="chat-input-area">
+              {/* 参考图上传区 — 仅图片模型显示 */}
+              {selectedModel?.model_type === 'image' && (
+                <div className="reference-image-row">
+                  {/* 参考图按钮区域 */}
+                  <div className="reference-image-buttons">
+                    <input
+                      ref={referenceImageInputRef}
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        const reader = new window.FileReader();
+                        reader.onload = (ev) =>
+                          setReferenceImage(ev.target.result);
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+
+                    {!referenceImage && (
+                      <>
+                        <button
+                          className="btn-reference-image"
+                          onClick={() =>
+                            referenceImageInputRef.current?.click()
+                          }
+                          title="上传参考图（可选）"
+                        >
+                          🖼 上传参考图
+                        </button>
+                        <button
+                          className="btn-select-from-attachments"
+                          onClick={handleSelectFromAttachments}
+                          disabled={
+                            !currentNoteId ||
+                            !attachments ||
+                            attachments.filter(
+                              (att) =>
+                                att.file_type &&
+                                att.file_type.startsWith('image/')
+                            ).length === 0
+                          }
+                          title="从附件选择参考图"
+                        >
+                          📎 从附件选择
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {/* 附件图片列表 */}
+                  {showAttachmentImageList && !referenceImage && (
+                    <div className="attachment-image-list">
+                      {(() => {
+                        const imageAttachments = attachments.filter(
+                          (att) =>
+                            att.file_type && att.file_type.startsWith('image/')
+                        );
+
+                        if (imageAttachments.length === 0) {
+                          return (
+                            <div className="no-image-attachments">
+                              当前笔记没有图片附件
+                            </div>
+                          );
+                        }
+
+                        return imageAttachments.map((att) => {
+                          // 从 file_path 中提取实际的文件名
+                          const actualFileName = att.file_path
+                            ? att.file_path.split(/[/\\]/).pop()
+                            : att.file_name;
+
+                          return (
+                            <div
+                              key={att.id}
+                              className="attachment-image-item"
+                              onClick={() => handleSelectAttachmentImage(att)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyPress={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleSelectAttachmentImage(att);
+                                }
+                              }}
+                            >
+                              <button
+                                className="attachment-image-delete"
+                                onClick={(e) =>
+                                  handleDeleteAttachmentImage(e, att)
+                                }
+                                title="删除附件"
+                                aria-label="删除附件"
+                              >
+                                ×
+                              </button>
+                              <img
+                                src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
+                                alt={att.file_name}
+                                className="attachment-image-thumb"
+                                onError={(e) => {
+                                  console.error('图片加载失败:', att);
+                                  e.target.style.display = 'none';
+                                }}
+                              />
+                              <span className="attachment-image-name">
+                                {att.file_name}
+                              </span>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  )}
+
+                  {/* 参考图预览 */}
+                  {referenceImage && (
+                    <div className="reference-image-preview">
+                      <img
+                        src={referenceImage}
+                        alt="参考图"
+                        className="reference-image-thumb"
+                      />
+                      <button
+                        className="reference-image-remove"
+                        onClick={() => setReferenceImage(null)}
+                        title="移除参考图"
+                      >
+                        ×
+                      </button>
+                      <span className="reference-image-label">
+                        参考图已设置
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+              <textarea
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyPress={handleKeyPress}
+                placeholder={
+                  selectedModel?.model_type === 'image'
+                    ? '描述你想生成的图片... (Enter 发送)'
+                    : '输入消息... (Enter 发送, Shift+Enter 换行)'
+                }
+                rows={4}
+                disabled={isGenerating || models.length === 0}
+              />
+              <div className="input-actions">
+                {messages.length > 0 && (
+                  <button
+                    className="btn-secondary"
+                    onClick={handleInsertToNote}
+                    disabled={isGenerating}
+                  >
+                    插入对话到笔记
+                  </button>
+                )}
+                <button
+                  className="btn-primary"
+                  onClick={handleSend}
+                  disabled={
+                    isGenerating ||
+                    isLoadingAttachments ||
+                    models.length === 0 ||
+                    !inputText.trim()
+                  }
+                >
+                  {isLoadingAttachments
+                    ? '读取附件中...'
+                    : isGenerating
+                      ? '发送中...'
+                      : '发送'}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </Rnd>
     </div>
   );
 }

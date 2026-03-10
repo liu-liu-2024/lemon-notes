@@ -5,20 +5,20 @@
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   z-index: 10000;
   backdrop-filter: blur(4px);
+}
+
+.ai-detached-rnd {
+  display: flex !important;
 }
 
 .ai-detached-dialog {
   background: var(--bg-primary, #ffffff);
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-  width: 90vw;
-  max-width: 1400px;
-  height: 85vh;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -31,6 +31,8 @@
   padding: 16px 24px;
   border-bottom: 1px solid var(--border-color, #e0e0e0);
   background: var(--bg-secondary, #f7f7f7);
+  cursor: move;
+  user-select: none;
 }
 
 .ai-detached-header h2 {
