@@ -8,6 +8,7 @@ function AIDetachedDialog({
   onClose,
   initialMessages,
   initialModel,
+  initialReferenceImages,
   noteContent,
   onInsert,
   onSaveAsAttachment,
@@ -15,6 +16,10 @@ function AIDetachedDialog({
   attachments,
   onAddAttachment,
   onDeleteAttachment,
+  onPreviewAttachment,
+  onDownloadAttachment,
+  onRenameAttachment,
+  onInsertAttachment,
 }) {
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(initialModel);
@@ -34,6 +39,8 @@ function AIDetachedDialog({
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   const [showModelSelector, setShowModelSelector] = useState(false);
   const modelSelectorRef = useRef(null);
+  const [renamingId, setRenamingId] = useState(null);
+  const [renameValue, setRenameValue] = useState('');
 
   // 点击外部关闭模型选择器
   useEffect(() => {
@@ -54,12 +61,33 @@ function AIDetachedDialog({
     }
   }, [showModelSelector]);
 
-  // 当 isOpen 变为 true 时，同步 initialMessages 到 messages
+  // ESC 键关闭窗口
   useEffect(() => {
-    if (isOpen && initialMessages) {
-      setMessages(initialMessages);
+    const handleEscKey = (event) => {
+      if (event.key === 'Escape' && isOpen) {
+        handleClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('keydown', handleEscKey);
+      return () => {
+        document.removeEventListener('keydown', handleEscKey);
+      };
     }
-  }, [isOpen, initialMessages]);
+  }, [isOpen]);
+
+  // 当 isOpen 变为 true 时，同步 initialMessages 和 initialReferenceImages
+  useEffect(() => {
+    if (isOpen) {
+      if (initialMessages) {
+        setMessages(initialMessages);
+      }
+      if (initialReferenceImages && Array.isArray(initialReferenceImages)) {
+        setReferenceImages(initialReferenceImages);
+      }
+    }
+  }, [isOpen, initialMessages, initialReferenceImages]);
 
   useEffect(() => {
     if (isOpen) {
@@ -444,6 +472,53 @@ function AIDetachedDialog({
     setSelectedAttachments((prev) => prev.filter((id) => id !== attachmentId));
   };
 
+  // 附件管理功能
+  const getFileIcon = (fileType) => {
+    if (fileType && fileType.startsWith('image')) return '🖼️';
+    if (fileType === 'text/markdown' || fileType === 'text/plain') return '📄';
+    if (fileType === 'application/pdf') return '📕';
+    return '📎';
+  };
+
+  const formatFileSize = (bytes) => {
+    if (!bytes || bytes === 0) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  };
+
+  const startRename = (attachment) => {
+    setRenamingId(attachment.id);
+    const nameWithoutExt = attachment.file_name.replace(/\.[^.]+$/, '');
+    setRenameValue(nameWithoutExt);
+  };
+
+  const confirmRename = (attachment) => {
+    if (renameValue.trim() && onRenameAttachment) {
+      const ext = attachment.file_name.match(/\.[^.]+$/)?.[0] || '';
+      onRenameAttachment(attachment.id, renameValue.trim() + ext);
+    }
+    setRenamingId(null);
+    setRenameValue('');
+  };
+
+  const handleRenameKeyDown = (e, attachment) => {
+    if (e.key === 'Enter') {
+      confirmRename(attachment);
+    } else if (e.key === 'Escape') {
+      setRenamingId(null);
+      setRenameValue('');
+    }
+  };
+
+  const handleDeleteAttachment = (attachment) => {
+    if (window.confirm(`确定要删除附件 "${attachment.file_name}" 吗？`)) {
+      if (onDeleteAttachment) {
+        onDeleteAttachment(attachment.id, attachment.file_path);
+      }
+    }
+  };
+
   // 切换附件图片列表显示
   const handleSelectFromAttachments = () => {
     setShowAttachmentImageList(!showAttachmentImageList);
@@ -490,9 +565,9 @@ function AIDetachedDialog({
   };
 
   const handleClose = () => {
-    // 关闭时将当前的 messages 传递回父组件
+    // 关闭时将当前的 messages 和 referenceImages 传递回父组件
     if (onClose) {
-      onClose(messages);
+      onClose(messages, referenceImages);
     }
   };
 
@@ -512,13 +587,46 @@ function AIDetachedDialog({
         bounds="parent"
         dragHandleClassName="ai-detached-header"
         className="ai-detached-rnd"
+        enableResizing={{
+          top: false,
+          right: true,
+          bottom: true,
+          left: true,
+          topRight: false,
+          bottomRight: true,
+          bottomLeft: true,
+          topLeft: false,
+        }}
       >
         <div
           className="ai-detached-dialog"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="ai-detached-header">
-            <h2>AI 对话 - 独立窗口</h2>
+            <div className="header-left">
+              <h2>AI 对话 - 独立窗口 <span className="hint-text">(ESC 关闭)</span></h2>
+              {/* 模型选择下拉框 */}
+              <select
+                className="model-select-compact"
+                value={selectedModel?.id || ''}
+                onChange={(e) => {
+                  const m = models.find((m) => m.id === parseInt(e.target.value));
+                  setSelectedModel(m);
+                }}
+                disabled={isGenerating}
+                title={selectedModel ? `${selectedModel.name} (${selectedModel.provider})` : '选择模型'}
+              >
+                {models.length === 0 ? (
+                  <option value="">请先添加模型</option>
+                ) : (
+                  models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}{m.model_type === 'image' ? ' 🖼' : ''}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
             <div className="header-actions">
               <button
                 className="btn-icon btn-icon-small"
@@ -796,18 +904,98 @@ function AIDetachedDialog({
                         className={`compact-attachment-item ${
                           selectedAttachments.includes(att.id) ? 'selected' : ''
                         }`}
-                        onClick={() => handleToggleAttachment(att.id)}
-                        role="button"
-                        tabIndex={0}
                       >
-                        <input
-                          type="checkbox"
-                          checked={selectedAttachments.includes(att.id)}
-                          readOnly
-                        />
-                        <span className="attachment-name" title={att.file_name}>
-                          {att.file_name}
-                        </span>
+                        <div className="attachment-item-main">
+                          <input
+                            type="checkbox"
+                            checked={selectedAttachments.includes(att.id)}
+                            onChange={() => handleToggleAttachment(att.id)}
+                          />
+                          <span className="attachment-icon">
+                            {getFileIcon(att.file_type)}
+                          </span>
+                          {renamingId === att.id ? (
+                            <input
+                              className="attachment-rename-input"
+                              value={renameValue}
+                              onChange={(e) => setRenameValue(e.target.value)}
+                              onBlur={() => confirmRename(att)}
+                              onKeyDown={(e) => handleRenameKeyDown(e, att)}
+                              autoFocus
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            <span
+                              className="attachment-name"
+                              title={att.file_name}
+                            >
+                              {att.file_name}
+                            </span>
+                          )}
+                          <span className="attachment-size">
+                            {formatFileSize(att.file_size)}
+                          </span>
+                        </div>
+                        <div className="attachment-item-actions">
+                          {onPreviewAttachment && (
+                            <button
+                              className="btn-attachment-action"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onPreviewAttachment(att);
+                              }}
+                              title="预览"
+                            >
+                              👁️
+                            </button>
+                          )}
+                          {onDownloadAttachment && (
+                            <button
+                              className="btn-attachment-action"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDownloadAttachment(att);
+                              }}
+                              title="下载"
+                            >
+                              ⬇️
+                            </button>
+                          )}
+                          {onInsertAttachment && (
+                            <button
+                              className="btn-attachment-action"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onInsertAttachment(att);
+                              }}
+                              title="插入到笔记"
+                            >
+                              📥
+                            </button>
+                          )}
+                          {onRenameAttachment && (
+                            <button
+                              className="btn-attachment-action"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startRename(att);
+                              }}
+                              title="重命名"
+                            >
+                              ✏️
+                            </button>
+                          )}
+                          <button
+                            className="btn-attachment-action btn-delete"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteAttachment(att);
+                            }}
+                            title="删除"
+                          >
+                            🗑️
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

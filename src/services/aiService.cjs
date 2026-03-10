@@ -95,7 +95,17 @@ async function callOpenAICompatible(apiKey, model, prompt, systemPrompt = '', en
     }
 
     console.log('[AI Debug] callOpenAICompatible - endpoint:', apiEndpoint, 'model:', model);
-    console.log('[AI Debug] messages count:', messageArray.length, 'max_tokens: 8000');
+    console.log('[AI Debug] messages count:', messageArray.length);
+
+    // 判断是否使用新版 max_completion_tokens 参数
+    // OpenAI 官方 API 的新版模型使用 max_completion_tokens
+    // 其他 OpenAI 兼容提供商通常使用 max_tokens
+    const isOpenAIOfficial = apiEndpoint.includes('api.openai.com');
+    const tokenLimitParam = isOpenAIOfficial
+      ? { max_completion_tokens: 8000 }
+      : { max_tokens: 8000 };
+
+    console.log('[AI Debug] Using token limit param:', Object.keys(tokenLimitParam)[0]);
 
     const response = await axios.post(
       apiEndpoint,
@@ -103,8 +113,7 @@ async function callOpenAICompatible(apiKey, model, prompt, systemPrompt = '', en
         model: model || 'gpt-3.5-turbo',
         messages: messageArray,
         temperature: 0.7,
-        max_tokens: 8000,
-        max_completion_tokens: 8000,
+        ...tokenLimitParam,
       },
       {
         headers: {

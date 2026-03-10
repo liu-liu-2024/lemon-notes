@@ -16,6 +16,10 @@ function AIPanel({
   attachments,
   onAddAttachment,
   onDeleteAttachment,
+  onPreviewAttachment,
+  onDownloadAttachment,
+  onRenameAttachment,
+  onInsertAttachment,
   style,
 }) {
   const [models, setModels] = useState([]);
@@ -553,10 +557,13 @@ function AIPanel({
     setShowDetachedDialog(true);
   };
 
-  const handleDetachedClose = (updatedMessages) => {
-    // 关闭脱离窗口时，同步对话内容
+  const handleDetachedClose = (updatedMessages, updatedReferenceImages) => {
+    // 关闭脱离窗口时，同步对话内容和参考图
     if (updatedMessages && Array.isArray(updatedMessages)) {
       setMessages(updatedMessages);
+    }
+    if (updatedReferenceImages && Array.isArray(updatedReferenceImages)) {
+      setReferenceImages(updatedReferenceImages);
     }
     setShowDetachedDialog(false);
   };
@@ -626,7 +633,30 @@ function AIPanel({
     <>
       <div className="ai-panel" style={style}>
         <div className="ai-panel-header">
-          <h3>AI 对话</h3>
+          <div className="header-left">
+            <h3>AI 对话</h3>
+            {/* 模型选择下拉框 */}
+            <select
+              className="model-select-compact"
+              value={selectedModel?.id || ''}
+              onChange={(e) => {
+                const m = models.find((m) => m.id === parseInt(e.target.value));
+                setSelectedModel(m);
+              }}
+              disabled={isGenerating}
+              title={selectedModel ? `${selectedModel.name} (${selectedModel.provider})` : '选择模型'}
+            >
+              {models.length === 0 ? (
+                <option value="">请先添加模型</option>
+              ) : (
+                models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}{m.model_type === 'image' ? ' 🖼' : ''}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
           <div className="header-actions">
             <button
               className="btn-icon btn-icon-small"
@@ -796,82 +826,11 @@ function AIPanel({
             <div ref={messagesEndRef} />
           </div>
 
-          {/* 附件选择器 */}
-          {currentNoteId && attachments && attachments.length > 0 && (
-            <div className="attachment-selector">
-              <div className="attachment-selector-header">
-                <button
-                  className="btn-toggle-attachments"
-                  onClick={() => setShowAttachmentList(!showAttachmentList)}
-                >
-                  📎 附件 ({attachments.length})
-                  <span className="toggle-icon">
-                    {showAttachmentList ? '▼' : '▶'}
-                  </span>
-                </button>
-                {selectedAttachments.length > 0 && (
-                  <span className="selected-count">
-                    已选 {selectedAttachments.length} 个
-                  </span>
-                )}
-              </div>
-
-              {showAttachmentList && (
-                <div className="attachment-list">
-                  {attachments.map((att) => (
-                    <div
-                      key={att.id}
-                      className={`attachment-item ${
-                        selectedAttachments.includes(att.id) ? 'selected' : ''
-                      }`}
-                      onClick={() => handleToggleAttachment(att.id)}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleToggleAttachment(att.id);
-                        }
-                      }}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedAttachments.includes(att.id)}
-                        readOnly
-                      />
-                      <span className="attachment-name" title={att.file_name}>
-                        {att.file_name}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {selectedAttachments.length > 0 && (
-                <div className="selected-attachments">
-                  {attachments
-                    .filter((att) => selectedAttachments.includes(att.id))
-                    .map((att) => (
-                      <span key={att.id} className="attachment-tag">
-                        {att.file_name}
-                        <button
-                          className="remove-tag"
-                          onClick={() => handleRemoveAttachment(att.id)}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                </div>
-              )}
-            </div>
-          )}
-
           <div className="chat-input-area">
-            {/* 参考图上传区 — 仅图片模型显示 */}
-            {selectedModel?.model_type === 'image' && (
-              <div className="reference-image-row">
-                {/* 参考图按钮区域 */}
+            {/* 工具栏：参考图按钮 + 附件选择器 */}
+            <div className="input-toolbar">
+              {/* 参考图按钮区域 — 仅图片模型显示 */}
+              {selectedModel?.model_type === 'image' && (
                 <div className="reference-image-buttons">
                   <input
                     ref={referenceImageInputRef}
@@ -915,6 +874,82 @@ function AIPanel({
                     📎 从附件选择
                   </button>
                 </div>
+              )}
+
+              {/* 附件选择器 */}
+              {currentNoteId && attachments && attachments.length > 0 && (
+                <div className="attachment-selector-inline">
+                  <button
+                    className="btn-toggle-attachments"
+                    onClick={() => setShowAttachmentList(!showAttachmentList)}
+                  >
+                    📎 附件 ({attachments.length})
+                    {selectedAttachments.length > 0 && ` - 已选${selectedAttachments.length}个`}
+                    <span className="toggle-icon">
+                      {showAttachmentList ? '▼' : '▶'}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 附件列表弹出层 */}
+            {currentNoteId &&
+              attachments &&
+              attachments.length > 0 &&
+              showAttachmentList && (
+                <div className="attachment-list-popup">
+                  {attachments.map((att) => (
+                    <div
+                      key={att.id}
+                      className={`attachment-item ${
+                        selectedAttachments.includes(att.id) ? 'selected' : ''
+                      }`}
+                      onClick={() => handleToggleAttachment(att.id)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleToggleAttachment(att.id);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedAttachments.includes(att.id)}
+                        readOnly
+                      />
+                      <span className="attachment-name" title={att.file_name}>
+                        {att.file_name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            {/* 已选附件标签 */}
+            {selectedAttachments.length > 0 && (
+              <div className="selected-attachments">
+                {attachments
+                  .filter((att) => selectedAttachments.includes(att.id))
+                  .map((att) => (
+                    <span key={att.id} className="attachment-tag">
+                      {att.file_name}
+                      <button
+                        className="remove-tag"
+                        onClick={() => handleRemoveAttachment(att.id)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+              </div>
+            )}
+
+            {/* 参考图上传区 — 仅图片模型显示 */}
+            {selectedModel?.model_type === 'image' && (
+              <div className="reference-image-row">
 
                 {/* 附件图片列表 */}
                 {showAttachmentImageList && (
@@ -1057,6 +1092,7 @@ function AIPanel({
         onClose={handleDetachedClose}
         initialMessages={messages}
         initialModel={selectedModel}
+        initialReferenceImages={referenceImages}
         noteContent={noteContent}
         onInsert={onInsert}
         onSaveAsAttachment={onSaveAsAttachment}
@@ -1064,6 +1100,10 @@ function AIPanel({
         attachments={attachments}
         onAddAttachment={onAddAttachment}
         onDeleteAttachment={onDeleteAttachment}
+        onPreviewAttachment={onPreviewAttachment}
+        onDownloadAttachment={onDownloadAttachment}
+        onRenameAttachment={onRenameAttachment}
+        onInsertAttachment={onInsertAttachment}
       />
     </>
   );

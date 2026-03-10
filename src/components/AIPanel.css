@@ -52,6 +52,14 @@
   backdrop-filter: blur(8px);
 }
 
+.ai-panel-header .header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
 .ai-panel-header h3 {
   margin: 0;
   font-family: var(--font-display);
@@ -63,6 +71,31 @@
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  white-space: nowrap;
+}
+
+.model-select-compact {
+  padding: 4px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  color: var(--ink-700);
+  background-color: var(--surface-primary);
+  cursor: pointer;
+  transition: all 150ms;
+  max-width: 180px;
+  min-width: 120px;
+}
+
+.model-select-compact:focus {
+  outline: none;
+  border-color: var(--ai-500);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+}
+
+.model-select-compact:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .header-actions {
@@ -108,7 +141,13 @@
 
 .btn-icon-small {
   padding: 3px 5px;
-  font-size: 13px;
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+.btn-icon-small:hover {
+  opacity: 1;
+  transform: scale(1.1);
 }
 
 .btn-icon:hover {
@@ -220,6 +259,47 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* — Model Select Row — */
+.model-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface-secondary);
+  border-radius: var(--radius-md);
+  margin-bottom: 8px;
+}
+
+.model-select-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-600);
+  white-space: nowrap;
+}
+
+.model-select {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--ink-700);
+  background-color: var(--surface-primary);
+  cursor: pointer;
+  transition: all 150ms;
+}
+
+.model-select:focus {
+  outline: none;
+  border-color: var(--ai-500);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+}
+
+.model-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .form-group {
@@ -507,6 +587,60 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* — Input Toolbar — */
+.input-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reference-image-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.attachment-selector-inline {
+  display: flex;
+  align-items: center;
+}
+
+.btn-toggle-attachments {
+  padding: 6px 12px;
+  font-size: 12px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 150ms;
+  color: var(--ink-700);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.btn-toggle-attachments:hover {
+  background: var(--surface-tertiary);
+  border-color: var(--border-hover);
+}
+
+.btn-toggle-attachments .toggle-icon {
+  font-size: 10px;
+  color: var(--ink-500);
+}
+
+/* — Attachment List Popup — */
+.attachment-list-popup {
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 4px;
 }
 
 .chat-input-area textarea {

@@ -561,6 +561,10 @@ function App() {
               attachments={attachments}
               onAddAttachment={handleAddAttachment}
               onDeleteAttachment={handleAttachmentDelete}
+              onPreviewAttachment={handleAttachmentPreview}
+              onDownloadAttachment={handleAttachmentDownload}
+              onRenameAttachment={handleAttachmentRename}
+              onInsertAttachment={handleAttachmentInsert}
             />
           </>
         )}

@@ -11,6 +11,7 @@
 
 .ai-detached-rnd {
   display: flex !important;
+  cursor: default;
 }
 
 .ai-detached-dialog {
@@ -36,11 +37,54 @@
   flex-shrink: 0;
 }
 
+.ai-detached-header .header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
 .ai-detached-header h2 {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
   color: var(--text-primary, #37352f);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.ai-detached-header h2 .hint-text {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-500);
+  opacity: 0.7;
+}
+
+.ai-detached-dialog .model-select-compact {
+  padding: 4px 8px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-primary, #37352f);
+  background-color: var(--bg-primary, #ffffff);
+  cursor: pointer;
+  transition: all 150ms;
+  max-width: 180px;
+  min-width: 120px;
+}
+
+.ai-detached-dialog .model-select-compact:focus {
+  outline: none;
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.1);
+}
+
+.ai-detached-dialog .model-select-compact:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .ai-detached-header .header-actions {
@@ -75,8 +119,14 @@
 }
 
 .ai-detached-header .btn-icon-small {
-  font-size: 14px;
+  font-size: 15px;
   padding: 4px 7px;
+  opacity: 0.9;
+}
+
+.ai-detached-header .btn-icon-small:hover {
+  opacity: 1;
+  transform: scale(1.1);
 }
 
 .ai-detached-header .btn-icon:hover,
@@ -161,6 +211,46 @@
   text-align: center;
   font-size: 12px;
   color: var(--text-secondary, #6b6b6b);
+}
+
+/* — Model Select Row — */
+.ai-detached-dialog .model-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--bg-secondary, #f7f7f7);
+  border-bottom: 1px solid var(--border-color, #e0e0e0);
+}
+
+.ai-detached-dialog .model-select-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary, #37352f);
+  white-space: nowrap;
+}
+
+.ai-detached-dialog .model-select {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-primary, #37352f);
+  background-color: var(--bg-primary, #ffffff);
+  cursor: pointer;
+  transition: all 150ms;
+}
+
+.ai-detached-dialog .model-select:focus {
+  outline: none;
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.1);
+}
+
+.ai-detached-dialog .model-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .ai-detached-content {
@@ -904,10 +994,9 @@
 
 .compact-attachment-item {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   padding: 8px 12px;
-  cursor: pointer;
   transition: background 0.2s;
   border-bottom: 1px solid var(--border-color, #f0f0f0);
 }
@@ -924,9 +1013,22 @@
   background: #e3f2fd;
 }
 
+.compact-attachment-item .attachment-item-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
 .compact-attachment-item input[type='checkbox'] {
   cursor: pointer;
   margin: 0;
+  flex-shrink: 0;
+}
+
+.compact-attachment-item .attachment-icon {
+  font-size: 16px;
+  flex-shrink: 0;
 }
 
 .compact-attachment-item .attachment-name {
@@ -936,4 +1038,55 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+}
+
+.compact-attachment-item .attachment-size {
+  font-size: 11px;
+  color: var(--ink-500);
+  flex-shrink: 0;
+}
+
+.compact-attachment-item .attachment-rename-input {
+  flex: 1;
+  padding: 2px 6px;
+  font-size: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  outline: none;
+}
+
+.compact-attachment-item .attachment-rename-input:focus {
+  border-color: var(--primary-color, #0066cc);
+}
+
+.compact-attachment-item .attachment-item-actions {
+  display: flex;
+  gap: 4px;
+  padding-left: 28px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.compact-attachment-item:hover .attachment-item-actions {
+  opacity: 1;
+}
+
+.compact-attachment-item .btn-attachment-action {
+  padding: 2px 6px;
+  font-size: 12px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background 0.2s;
+}
+
+.compact-attachment-item .btn-attachment-action:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.compact-attachment-item .btn-attachment-action.btn-delete:hover {
+  background: rgba(255, 0, 0, 0.1);
+  color: #d32f2f;
 }
