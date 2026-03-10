@@ -613,77 +613,6 @@ function AIDetachedDialog({
               <div ref={messagesEndRef} />
             </div>
 
-            {/* 附件选择器 */}
-            {currentNoteId && attachments && attachments.length > 0 && (
-              <div className="attachment-selector">
-                <div className="attachment-selector-header">
-                  <button
-                    className="btn-toggle-attachments"
-                    onClick={() => setShowAttachmentList(!showAttachmentList)}
-                  >
-                    📎 附件 ({attachments.length})
-                    <span className="toggle-icon">
-                      {showAttachmentList ? '▼' : '▶'}
-                    </span>
-                  </button>
-                  {selectedAttachments.length > 0 && (
-                    <span className="selected-count">
-                      已选 {selectedAttachments.length} 个
-                    </span>
-                  )}
-                </div>
-
-                {showAttachmentList && (
-                  <div className="attachment-list">
-                    {attachments.map((att) => (
-                      <div
-                        key={att.id}
-                        className={`attachment-item ${
-                          selectedAttachments.includes(att.id) ? 'selected' : ''
-                        }`}
-                        onClick={() => handleToggleAttachment(att.id)}
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleToggleAttachment(att.id);
-                          }
-                        }}
-                        role="button"
-                        tabIndex={0}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedAttachments.includes(att.id)}
-                          readOnly
-                        />
-                        <span className="attachment-name" title={att.file_name}>
-                          {att.file_name}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {selectedAttachments.length > 0 && (
-                  <div className="selected-attachments">
-                    {attachments
-                      .filter((att) => selectedAttachments.includes(att.id))
-                      .map((att) => (
-                        <span key={att.id} className="attachment-tag">
-                          {att.file_name}
-                          <button
-                            className="remove-tag"
-                            onClick={() => handleRemoveAttachment(att.id)}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                  </div>
-                )}
-              </div>
-            )}
-
             <div className="chat-input-area">
               <textarea
                 value={inputText}
@@ -697,8 +626,22 @@ function AIDetachedDialog({
                 rows={4}
                 disabled={isGenerating || models.length === 0}
               />
-              {/* 紧凑控制栏：模型选择 + 参考图按钮 + 操作按钮 */}
+              {/* 紧凑控制栏：附件 + 模型选择 + 参考图按钮 + 操作按钮 */}
               <div className="compact-controls-row">
+                {/* 附件选择按钮 */}
+                {currentNoteId && attachments && attachments.length > 0 && (
+                  <button
+                    className="btn-compact btn-attachments"
+                    onClick={() => setShowAttachmentList(!showAttachmentList)}
+                    title={`附件 (${attachments.length}个)${selectedAttachments.length > 0 ? ` - 已选${selectedAttachments.length}个` : ''}`}
+                  >
+                    📎{' '}
+                    {selectedAttachments.length > 0
+                      ? selectedAttachments.length
+                      : attachments.length}
+                  </button>
+                )}
+
                 {/* 模型选择器 */}
                 <select
                   className="compact-model-selector"
@@ -805,6 +748,35 @@ function AIDetachedDialog({
                   </button>
                 </div>
               </div>
+
+              {/* 附件列表弹出层 */}
+              {currentNoteId &&
+                attachments &&
+                attachments.length > 0 &&
+                showAttachmentList && (
+                  <div className="compact-attachment-list">
+                    {attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className={`compact-attachment-item ${
+                          selectedAttachments.includes(att.id) ? 'selected' : ''
+                        }`}
+                        onClick={() => handleToggleAttachment(att.id)}
+                        role="button"
+                        tabIndex={0}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedAttachments.includes(att.id)}
+                          readOnly
+                        />
+                        <span className="attachment-name" title={att.file_name}>
+                          {att.file_name}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
             </div>
 
             {/* 参考图和附件图片列表 */}
