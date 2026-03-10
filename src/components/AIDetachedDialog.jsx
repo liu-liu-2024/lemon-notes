@@ -519,31 +519,6 @@ function AIDetachedDialog({
           </div>
 
           <div className="ai-detached-content">
-            <div className="form-group model-selector">
-              <label>AI 模型</label>
-              <select
-                value={selectedModel?.id || ''}
-                onChange={(e) => {
-                  const model = models.find(
-                    (m) => m.id === parseInt(e.target.value)
-                  );
-                  setSelectedModel(model);
-                }}
-                disabled={isGenerating}
-              >
-                {models.length === 0 ? (
-                  <option value="">请先在设置中添加 AI 模型</option>
-                ) : (
-                  models.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name} ({model.provider})
-                      {model.model_type === 'image' ? ' [图片]' : ''}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
             <div className="chat-messages">
               {messages.length === 0 && (
                 <div className="empty-chat">
@@ -710,146 +685,6 @@ function AIDetachedDialog({
             )}
 
             <div className="chat-input-area">
-              {/* 参考图上传区 — 仅图片模型显示 */}
-              {selectedModel?.model_type === 'image' && (
-                <div className="reference-image-row">
-                  {/* 参考图按钮区域 */}
-                  <div className="reference-image-buttons">
-                    <input
-                      ref={referenceImageInputRef}
-                      type="file"
-                      accept="image/*"
-                      style={{ display: 'none' }}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        const reader = new window.FileReader();
-                        reader.onload = (ev) =>
-                          setReferenceImage(ev.target.result);
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-
-                    {!referenceImage && (
-                      <>
-                        <button
-                          className="btn-reference-image"
-                          onClick={() =>
-                            referenceImageInputRef.current?.click()
-                          }
-                          title="上传参考图（可选）"
-                        >
-                          🖼 上传参考图
-                        </button>
-                        <button
-                          className="btn-select-from-attachments"
-                          onClick={handleSelectFromAttachments}
-                          disabled={
-                            !currentNoteId ||
-                            !attachments ||
-                            attachments.filter(
-                              (att) =>
-                                att.file_type &&
-                                att.file_type.startsWith('image/')
-                            ).length === 0
-                          }
-                          title="从附件选择参考图"
-                        >
-                          📎 从附件选择
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {/* 附件图片列表 */}
-                  {showAttachmentImageList && !referenceImage && (
-                    <div className="attachment-image-list">
-                      {(() => {
-                        const imageAttachments = attachments.filter(
-                          (att) =>
-                            att.file_type && att.file_type.startsWith('image/')
-                        );
-
-                        if (imageAttachments.length === 0) {
-                          return (
-                            <div className="no-image-attachments">
-                              当前笔记没有图片附件
-                            </div>
-                          );
-                        }
-
-                        return imageAttachments.map((att) => {
-                          // 从 file_path 中提取实际的文件名
-                          const actualFileName = att.file_path
-                            ? att.file_path.split(/[/\\]/).pop()
-                            : att.file_name;
-
-                          return (
-                            <div
-                              key={att.id}
-                              className="attachment-image-item"
-                              onClick={() => handleSelectAttachmentImage(att)}
-                              role="button"
-                              tabIndex={0}
-                              onKeyPress={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  handleSelectAttachmentImage(att);
-                                }
-                              }}
-                            >
-                              <button
-                                className="attachment-image-delete"
-                                onClick={(e) =>
-                                  handleDeleteAttachmentImage(e, att)
-                                }
-                                title="删除附件"
-                                aria-label="删除附件"
-                              >
-                                ×
-                              </button>
-                              <img
-                                src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
-                                alt={att.file_name}
-                                className="attachment-image-thumb"
-                                onError={(e) => {
-                                  console.error('图片加载失败:', att);
-                                  e.target.style.display = 'none';
-                                }}
-                              />
-                              <span className="attachment-image-name">
-                                {att.file_name}
-                              </span>
-                            </div>
-                          );
-                        });
-                      })()}
-                    </div>
-                  )}
-
-                  {/* 参考图预览 */}
-                  {referenceImage && (
-                    <div className="reference-image-preview">
-                      <img
-                        src={referenceImage}
-                        alt="参考图"
-                        className="reference-image-thumb"
-                      />
-                      <button
-                        className="reference-image-remove"
-                        onClick={() => setReferenceImage(null)}
-                        title="移除参考图"
-                      >
-                        ×
-                      </button>
-                      <span className="reference-image-label">
-                        参考图已设置
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
               <textarea
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
@@ -890,6 +725,169 @@ function AIDetachedDialog({
                 </button>
               </div>
             </div>
+
+            {/* 模型选择器 */}
+            <div className="form-group model-selector">
+              <label>AI 模型</label>
+              <select
+                value={selectedModel?.id || ''}
+                onChange={(e) => {
+                  const model = models.find(
+                    (m) => m.id === parseInt(e.target.value)
+                  );
+                  setSelectedModel(model);
+                }}
+                disabled={isGenerating}
+              >
+                {models.length === 0 ? (
+                  <option value="">请先在设置中添加 AI 模型</option>
+                ) : (
+                  models.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name} ({model.provider})
+                      {model.model_type === 'image' ? ' [图片]' : ''}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            {/* 参考图上传区 — 仅图片模型显示 */}
+            {selectedModel?.model_type === 'image' && (
+              <div className="reference-image-section">
+                {/* 参考图按钮区域 */}
+                <div className="reference-image-buttons">
+                  <input
+                    ref={referenceImageInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const reader = new window.FileReader();
+                      reader.onload = (ev) =>
+                        setReferenceImage(ev.target.result);
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+
+                  {!referenceImage && (
+                    <>
+                      <button
+                        className="btn-reference-image"
+                        onClick={() => referenceImageInputRef.current?.click()}
+                        title="上传参考图（可选）"
+                      >
+                        🖼 上传参考图
+                      </button>
+                      <button
+                        className="btn-select-from-attachments"
+                        onClick={handleSelectFromAttachments}
+                        disabled={
+                          !currentNoteId ||
+                          !attachments ||
+                          attachments.filter(
+                            (att) =>
+                              att.file_type &&
+                              att.file_type.startsWith('image/')
+                          ).length === 0
+                        }
+                        title="从附件选择参考图"
+                      >
+                        📎 从附件选择
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* 附件图片列表 */}
+                {showAttachmentImageList && !referenceImage && (
+                  <div className="attachment-image-list">
+                    {(() => {
+                      const imageAttachments = attachments.filter(
+                        (att) =>
+                          att.file_type && att.file_type.startsWith('image/')
+                      );
+
+                      if (imageAttachments.length === 0) {
+                        return (
+                          <div className="no-image-attachments">
+                            当前笔记没有图片附件
+                          </div>
+                        );
+                      }
+
+                      return imageAttachments.map((att) => {
+                        // 从 file_path 中提取实际的文件名
+                        const actualFileName = att.file_path
+                          ? att.file_path.split(/[/\\]/).pop()
+                          : att.file_name;
+
+                        return (
+                          <div
+                            key={att.id}
+                            className="attachment-image-item"
+                            onClick={() => handleSelectAttachmentImage(att)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyPress={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleSelectAttachmentImage(att);
+                              }
+                            }}
+                          >
+                            <button
+                              className="attachment-image-delete"
+                              onClick={(e) =>
+                                handleDeleteAttachmentImage(e, att)
+                              }
+                              title="删除附件"
+                              aria-label="删除附件"
+                            >
+                              ×
+                            </button>
+                            <img
+                              src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
+                              alt={att.file_name}
+                              className="attachment-image-thumb"
+                              onError={(e) => {
+                                console.error('图片加载失败:', att);
+                                e.target.style.display = 'none';
+                              }}
+                            />
+                            <span className="attachment-image-name">
+                              {att.file_name}
+                            </span>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
+
+                {/* 参考图预览 */}
+                {referenceImage && (
+                  <div className="reference-image-preview">
+                    <img
+                      src={referenceImage}
+                      alt="参考图"
+                      className="reference-image-thumb"
+                    />
+                    <button
+                      className="reference-image-remove"
+                      onClick={() => setReferenceImage(null)}
+                      title="移除参考图"
+                    >
+                      ×
+                    </button>
+                    <span className="reference-image-label">参考图已设置</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </Rnd>
