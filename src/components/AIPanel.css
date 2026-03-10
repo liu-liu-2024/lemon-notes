@@ -38,7 +38,7 @@
 
 /* — Panel Header — */
 .ai-panel-header {
-  padding: 20px 24px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--border-light);
   display: flex;
   justify-content: space-between;
@@ -55,10 +55,10 @@
 .ai-panel-header h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--ink-900);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   background: linear-gradient(135deg, var(--ai-600) 0%, var(--ai-500) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
