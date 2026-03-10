@@ -39,6 +39,14 @@ const NoteEditor = forwardRef(
   ) => {
     const [showColorPicker, setShowColorPicker] = useState(false);
     const [showHighlightPicker, setShowHighlightPicker] = useState(false);
+    const [isToolbarCollapsed, setIsToolbarCollapsed] = useState(() => {
+      try {
+        const saved = localStorage.getItem('柠檬_toolbarCollapsed');
+        return saved ? JSON.parse(saved) : false;
+      } catch {
+        return false;
+      }
+    });
     const fileInputRef = React.useRef(null);
 
     // 使用 ref 保持最新的 note 和 onUpdate 引用，避免 useEditor 闭包中引用过时
@@ -48,6 +56,14 @@ const NoteEditor = forwardRef(
       noteRef.current = note;
       onUpdateRef.current = onUpdate;
     }, [note, onUpdate]);
+
+    // 保存工具栏折叠状态
+    useEffect(() => {
+      localStorage.setItem(
+        '柠檬_toolbarCollapsed',
+        JSON.stringify(isToolbarCollapsed)
+      );
+    }, [isToolbarCollapsed]);
 
     const editor = useEditor({
       extensions: [
@@ -261,8 +277,18 @@ const NoteEditor = forwardRef(
         </div>
 
         {editor && (
-          <div className="editor-toolbar">
+          <div className={`editor-toolbar ${isToolbarCollapsed ? 'collapsed' : ''}`}>
             <button
+              className="toolbar-toggle"
+              onClick={() => setIsToolbarCollapsed(!isToolbarCollapsed)}
+              title={isToolbarCollapsed ? '展开工具栏' : '收起工具栏'}
+            >
+              {isToolbarCollapsed ? '▼' : '▲'}
+            </button>
+
+            {!isToolbarCollapsed && (
+              <>
+                <button
               onClick={() => editor.chain().focus().toggleBold().run()}
               className={editor.isActive('bold') ? 'is-active' : ''}
               title="加粗 (Ctrl+B)"
@@ -519,6 +545,8 @@ const NoteEditor = forwardRef(
             >
               ↷
             </button>
+              </>
+            )}
           </div>
         )}
 
