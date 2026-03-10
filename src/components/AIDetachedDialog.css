@@ -330,42 +330,50 @@
   border-color: var(--primary-color, #0066cc);
 }
 
-.ai-detached-content .reference-image-preview {
+.ai-detached-content .reference-images-preview {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 8px 12px;
   background: var(--bg-secondary, #f7f7f7);
   border-radius: 6px;
 }
 
+.ai-detached-content .reference-image-item {
+  position: relative;
+  display: inline-block;
+}
+
 .ai-detached-content .reference-image-thumb {
-  width: 50px;
-  height: 50px;
+  width: 60px;
+  height: 60px;
   object-fit: cover;
   border-radius: 4px;
+  display: block;
 }
 
 .ai-detached-content .reference-image-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
   background: rgba(0, 0, 0, 0.6);
   color: white;
   border: none;
   border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-  font-size: 16px;
+  width: 20px;
+  height: 20px;
+  font-size: 14px;
   line-height: 1;
-  transition: background 0.2s;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
 }
 
 .ai-detached-content .reference-image-remove:hover {
-  background: rgba(0, 0, 0, 0.8);
-}
-
-.ai-detached-content .reference-image-label {
-  font-size: 13px;
-  color: var(--text-secondary, #6b6b6b);
+  background: rgba(220, 38, 38, 0.9);
+  transform: scale(1.1);
 }
 
 .ai-detached-content textarea {
