@@ -1,6 +1,33 @@
-# 柠檬 🍋
+# 柠檬笔记 🍋
 
-办公效率桌面工具
+> 一个现代化的桌面笔记应用，集成 AI 对话、附件管理和富文本编辑功能
+
+[![GitHub](https://img.shields.io/badge/GitHub-liu--liu--2024%2Flemon--notes-blue?logo=github)](https://github.com/liu-liu-2024/lemon-notes)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D16.0.0-brightgreen.svg)](https://nodejs.org/)
+
+## ✨ 特性
+
+- 🤖 **AI 对话集成** - 支持多种 AI 模型（OpenAI、Claude、Gemini 等）
+- 📎 **智能附件管理** - 支持图片、PDF、文档等多种格式
+- 📝 **富文本编辑** - 基于 TipTap 的强大编辑器
+- 🎨 **现代化界面** - 简洁美观的用户体验
+- 🔒 **安全可靠** - 完整的安全配置和数据保护
+- 💾 **本地存储** - 数据完全保存在本地，保护隐私
+- 🎯 **主题分类** - 灵活的笔记组织方式
+- 🖼️ **图片支持** - 支持参考图和图片生成
+
+## 🚀 最新更新
+
+### v1.0.0 (2024-03)
+
+- ✅ AI 对话界面全面优化
+- ✅ 添加紧凑的模型选择下拉框
+- ✅ 实现参考图状态同步
+- ✅ 完整的附件管理功能（预览、下载、重命名、删除）
+- ✅ ESC 键快捷关闭对话框
+- ✅ 修复状态持久化问题
+- ✅ 优化工具栏布局
 
 ## 技术栈
 
@@ -21,8 +48,8 @@
 ### 1. 克隆项目
 
 ```bash
-git clone <项目地址>
-cd 柠檬
+git clone https://github.com/liu-liu-2024/lemon-notes.git
+cd lemon-notes
 ```
 
 ### 2. 安装依赖
@@ -162,12 +189,36 @@ npm config set electron_mirror https://npmmirror.com/mirrors/electron/
 
 ```
 
-## 功能规划
+## 功能特性
 
-- 📝 笔记管理
-- ✅ 任务清单
-- ⏰ 时间追踪
-- 📊 数据统计
+### 📝 笔记管理
+
+- 主题分类组织
+- 富文本编辑
+- 实时保存
+- 快速搜索
+
+### 🤖 AI 对话
+
+- 支持多种 AI 模型
+- 图片生成功能
+- 参考图上传
+- 对话历史保存
+- 脱离窗口模式
+
+### 📎 附件管理
+
+- 多格式支持（图片、PDF、文档）
+- 预览和下载
+- 智能分析
+- 截图功能
+
+### 🎨 界面特性
+
+- 现代化设计
+- 可调整面板宽度
+- 紧凑的工具栏
+- 响应式布局
 
 ## 开发规范
 
