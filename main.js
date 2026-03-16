@@ -1,4 +1,3 @@
-/* global URL, Buffer */
 const {
   app,
   BrowserWindow,
@@ -564,6 +563,103 @@ ipcMain.handle('screenshot:startCapture', (event) => {
       mainWindow.focus();
       resolve({ success: false, error: error.message });
     }
+  });
+});
+
+// 网页抓取 IPC（使用隐藏 BrowserWindow，支持 SPA 动态渲染）
+ipcMain.handle('web:fetchUrl', async (event, { url }) => {
+  const TIMEOUT_MS = 20000;
+  const RENDER_DELAY_MS = 2000;
+
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { success: false, error: '无效的 URL 格式' };
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return { success: false, error: '只支持 http/https 链接' };
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let win = null;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (win && !win.isDestroyed()) win.destroy();
+      win = null;
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => {
+      finish({ success: false, error: '请求超时，请检查网络或目标网站' });
+    }, TIMEOUT_MS);
+
+    try {
+      win = new BrowserWindow({
+        show: false,
+        width: 1280,
+        height: 800,
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          javascript: true,
+          // 独立分区，与主应用 session 隔离
+          partition: 'webcrawl',
+        },
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      return resolve({ success: false, error: `创建窗口失败: ${err.message}` });
+    }
+
+    win.webContents.on('did-finish-load', () => {
+      // 等待 JS 框架完成渲染（React/Vue 等异步渲染）
+      setTimeout(async () => {
+        if (settled) return;
+        try {
+          const { title, text } = await win.webContents.executeJavaScript(`
+            (() => {
+              const title = document.title || '';
+              let text = (document.body && document.body.innerText) || '';
+              text = text.replace(/\\s{3,}/g, '\\n\\n').trim();
+              if (text.length > 20000) {
+                text = text.substring(0, 20000) + '\\n\\n...(内容已截断)';
+              }
+              return { title, text };
+            })()
+          `);
+          finish({
+            success: true,
+            title: title || parsed.hostname,
+            content: text,
+            url,
+          });
+        } catch (err) {
+          finish({ success: false, error: `内容提取失败: ${err.message}` });
+        }
+      }, RENDER_DELAY_MS);
+    });
+
+    win.webContents.on(
+      'did-fail-load',
+      (e, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+        if (!isMainFrame) return;
+        finish({ success: false, error: `页面加载失败: ${errorDescription}` });
+      }
+    );
+
+    win
+      .loadURL(url, {
+        userAgent:
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      })
+      .catch((err) => {
+        finish({ success: false, error: `加载失败: ${err.message}` });
+      });
   });
 });
 

@@ -1,0 +1,314 @@
+/* ============================================
+   WebCrawlDialog — Web Crawl & Note Creation
+   ============================================ */
+
+.webcrawl-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(28, 25, 23, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: wcFadeIn var(--duration-fast) var(--ease-out);
+}
+
+@keyframes wcFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.webcrawl-dialog {
+  background: var(--surface-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-overlay);
+  width: 560px;
+  max-width: 94vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: wcSlideUp var(--duration-normal) var(--ease-out);
+}
+
+@keyframes wcSlideUp {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* — Header — */
+.webcrawl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+
+.webcrawl-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-800);
+  letter-spacing: -0.01em;
+}
+
+.webcrawl-close-btn {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--ink-400);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+  line-height: 1;
+}
+
+.webcrawl-close-btn:hover {
+  background-color: var(--ink-100);
+  color: var(--ink-700);
+}
+
+/* — Body — */
+.webcrawl-body {
+  padding: 20px 20px 8px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.webcrawl-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.webcrawl-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-400);
+}
+
+/* — URL row — */
+.webcrawl-url-row {
+  display: flex;
+  gap: 8px;
+}
+
+.webcrawl-url-input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--ink-800);
+  background: var(--surface-secondary);
+  outline: none;
+  transition: border-color var(--duration-fast);
+}
+
+.webcrawl-url-input:focus {
+  border-color: var(--lemon-400);
+}
+
+.webcrawl-url-input::placeholder {
+  color: var(--ink-300);
+}
+
+.webcrawl-fetch-info {
+  font-size: 12px;
+  color: var(--ink-500);
+  background: var(--surface-secondary);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* — Field — */
+.webcrawl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.webcrawl-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+
+.webcrawl-select {
+  padding: 7px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--ink-700);
+  background: var(--surface-secondary);
+  outline: none;
+  cursor: pointer;
+}
+
+.webcrawl-select:focus {
+  border-color: var(--lemon-400);
+}
+
+.webcrawl-textarea {
+  padding: 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--ink-800);
+  background: var(--surface-secondary);
+  outline: none;
+  resize: vertical;
+  line-height: 1.5;
+  font-family: inherit;
+  transition: border-color var(--duration-fast);
+}
+
+.webcrawl-textarea:focus {
+  border-color: var(--lemon-400);
+}
+
+/* — Error — */
+.webcrawl-error {
+  font-size: 13px;
+  color: var(--error-500, #ef4444);
+  background: rgba(239, 68, 68, 0.08);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* — Result — */
+.webcrawl-result {
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--ink-700);
+  line-height: 1.65;
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* — Footer — */
+.webcrawl-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+
+/* — Buttons — */
+.webcrawl-btn {
+  padding: 8px 18px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: -0.01em;
+  transition: all var(--duration-fast);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.webcrawl-btn.primary {
+  background: var(--lemon-500);
+  color: white;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+}
+
+.webcrawl-btn.primary:hover:not(:disabled) {
+  background: var(--lemon-600);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+  transform: translateY(-1px);
+}
+
+.webcrawl-btn.primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.webcrawl-btn.secondary {
+  background: var(--surface-secondary);
+  color: var(--ink-700);
+  border: 1px solid var(--border-default);
+}
+
+.webcrawl-btn.secondary:hover:not(:disabled) {
+  background: var(--ink-100);
+  border-color: var(--border-strong);
+}
+
+.webcrawl-btn.secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.webcrawl-btn.small {
+  padding: 4px 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.webcrawl-btn.ghost {
+  background: transparent;
+  color: var(--ink-500);
+  border: 1px solid var(--border-light);
+}
+
+.webcrawl-btn.ghost:hover {
+  background: var(--ink-100);
+  color: var(--ink-700);
+}
+
+/* — Inline spinner — */
+.webcrawl-spinner-inline {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: wcSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes wcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

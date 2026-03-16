@@ -6,6 +6,7 @@ import AIPanel from './components/AIPanel';
 import AIModelManager from './components/AIModelManager';
 import AttachmentAnalyzeDialog from './components/AttachmentAnalyzeDialog';
 import ScreenshotDialog from './components/ScreenshotDialog';
+import WebCrawlDialog from './components/WebCrawlDialog';
 import {
   themeService,
   noteService,
@@ -67,6 +68,7 @@ function App() {
     }
   });
 
+  const [showWebCrawlDialog, setShowWebCrawlDialog] = useState(false);
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [isResizingAIPanel, setIsResizingAIPanel] = useState(false);
   const editorRef = useRef(null);
@@ -94,7 +96,7 @@ function App() {
             saved: savedAIPanel,
             expected: expectedValue,
             current: currentAIPanel,
-            time: new Date().toISOString()
+            time: new Date().toISOString(),
           });
           // 重新写入当前状态
           localStorage.setItem('柠檬_showAIPanel', expectedValue);
@@ -110,7 +112,7 @@ function App() {
             saved: savedAnalyze,
             expected: expectedAnalyze,
             current: currentAnalyze,
-            time: new Date().toISOString()
+            time: new Date().toISOString(),
           });
           // 重新写入当前状态
           localStorage.setItem('柠檬_showAnalyzeDialog', expectedAnalyze);
@@ -260,7 +262,10 @@ function App() {
       // 尝试清理旧数据后重试
       try {
         localStorage.removeItem('柠檬_showAnalyzeDialog');
-        localStorage.setItem('柠檬_showAnalyzeDialog', JSON.stringify(showAnalyzeDialog));
+        localStorage.setItem(
+          '柠檬_showAnalyzeDialog',
+          JSON.stringify(showAnalyzeDialog)
+        );
       } catch (retryError) {
         console.error('重试保存失败:', retryError);
       }
@@ -269,7 +274,10 @@ function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('柠檬_showScreenshotDialog', JSON.stringify(showScreenshotDialog));
+      localStorage.setItem(
+        '柠檬_showScreenshotDialog',
+        JSON.stringify(showScreenshotDialog)
+      );
     } catch (e) {
       console.error('保存截图对话框状态失败:', e);
     }
@@ -550,9 +558,55 @@ function App() {
     });
   };
 
+  const handleCreateNoteFromWeb = async (title, content) => {
+    if (!selectedTheme) return;
+    const newNote = await noteService.create(selectedTheme.id, title, content);
+    setNotes([newNote, ...notes]);
+    setSelectedNote(newNote);
+    setShowWebCrawlDialog(false);
+  };
+
+  const handleSaveRawWebContent = async (title, url, rawText) => {
+    if (!selectedTheme) return;
+    const newNote = await noteService.create(
+      selectedTheme.id,
+      title + ' [原文]',
+      `<p><em>来源：<a href="${url}">${url}</a></em></p>`
+    );
+    setNotes([newNote, ...notes]);
+    setSelectedNote(newNote);
+
+    const fileName = `raw-${newNote.id}.txt`;
+    const result = await window.electronAPI.attachment.saveFile({
+      noteId: newNote.id,
+      fileName,
+      content: rawText,
+      isBase64: false,
+    });
+    if (result.success) {
+      await attachmentService.create({
+        note_id: newNote.id,
+        file_name: fileName,
+        file_path: result.filePath,
+        file_type: 'text/plain',
+        file_size: result.fileSize,
+        source: 'web',
+      });
+      await loadAttachments(newNote.id);
+    }
+    setShowWebCrawlDialog(false);
+  };
+
   return (
     <div className="app">
       <div className="app-header">
+        <button
+          className="btn-model-manager"
+          onClick={() => setShowWebCrawlDialog(true)}
+          title="从网页抓取内容并创建笔记"
+        >
+          🌐 网页抓取
+        </button>
         <button
           className="btn-model-manager"
           onClick={() => setShowModelManager(true)}
@@ -685,6 +739,14 @@ function App() {
         }}
         onInsertToNote={handleScreenshotInsert}
         onSaveAsAttachment={handleScreenshotSave}
+      />
+
+      <WebCrawlDialog
+        isOpen={showWebCrawlDialog}
+        onClose={() => setShowWebCrawlDialog(false)}
+        onNoteCreate={handleCreateNoteFromWeb}
+        onSaveRaw={handleSaveRawWebContent}
+        selectedTheme={selectedTheme}
       />
     </div>
   );

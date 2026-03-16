@@ -14,6 +14,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     startCapture: () => ipcRenderer.invoke('screenshot:startCapture'),
   },
 
+  // 网页抓取 API
+  web: {
+    fetchUrl: (params) => ipcRenderer.invoke('web:fetchUrl', params),
+  },
+
   // 附件文件操作 API
   attachment: {
     saveFile: (params) => ipcRenderer.invoke('attachment:saveFile', params),
