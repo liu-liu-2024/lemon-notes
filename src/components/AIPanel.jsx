@@ -192,8 +192,7 @@ function AIPanel({
           const attachmentContents = await Promise.all(
             selected.map((att) => readAttachmentContent(att))
           );
-          attachmentContext =
-            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
+          attachmentContext = attachmentContents.join('\n\n');
         } catch (error) {
           console.error('读取附件失败:', error);
           setErrorMsg('读取附件内容失败，请重试');
@@ -210,10 +209,14 @@ function AIPanel({
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
       }
-      // 添加附件内容到系统提示
-      if (attachmentContext) {
-        systemPrompt += attachmentContext;
-      }
+
+      // 附件内容合入用户消息（而非 system prompt），避免重复注入
+      const apiUserMessage = attachmentContext
+        ? {
+            role: 'user',
+            content: `=== 附件内容 ===\n${attachmentContext}\n\n${text.trim()}`,
+          }
+        : userMessage;
 
       // 调用 AI API（通过主进程）
       const result = await window.electronAPI.ai.generateText({
@@ -222,7 +225,7 @@ function AIPanel({
         apiKey: apiKey,
         apiEndpoint: selectedModel.api_endpoint,
         modelType: selectedModel.model_type,
-        messages: [userMessage],
+        messages: [apiUserMessage],
         systemPrompt: systemPrompt,
         referenceImage:
           selectedModel.model_type === 'image' && referenceImages.length > 0
@@ -403,8 +406,7 @@ function AIPanel({
           const attachmentContents = await Promise.all(
             selected.map((att) => readAttachmentContent(att))
           );
-          attachmentContext =
-            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
+          attachmentContext = attachmentContents.join('\n\n');
         } catch (error) {
           console.error('读取附件失败:', error);
           setErrorMsg('读取附件内容失败，请重试');
@@ -421,10 +423,17 @@ function AIPanel({
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
       }
-      // 添加附件内容到系统提示
-      if (attachmentContext) {
-        systemPrompt += attachmentContext;
-      }
+
+      // 附件内容合入用户消息（而非 system prompt），避免重复注入
+      const apiMessages = attachmentContext
+        ? [
+            ...messages,
+            {
+              role: 'user',
+              content: `=== 附件内容 ===\n${attachmentContext}\n\n${inputText.trim()}`,
+            },
+          ]
+        : newMessages;
 
       // 调用 AI API（通过主进程）
       const result = await window.electronAPI.ai.generateText({
@@ -433,7 +442,7 @@ function AIPanel({
         apiKey: apiKey,
         apiEndpoint: selectedModel.api_endpoint,
         modelType: selectedModel.model_type,
-        messages: newMessages,
+        messages: apiMessages,
         systemPrompt: systemPrompt,
         referenceImage:
           selectedModel.model_type === 'image' && referenceImages.length > 0

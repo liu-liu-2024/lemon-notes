@@ -223,8 +223,7 @@ function AIDetachedDialog({
           const attachmentContents = await Promise.all(
             selected.map((att) => readAttachmentContent(att))
           );
-          attachmentContext =
-            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
+          attachmentContext = attachmentContents.join('\n\n');
         } catch (error) {
           console.error('读取附件失败:', error);
           setErrorMsg('读取附件内容失败，请重试');
@@ -240,10 +239,17 @@ function AIDetachedDialog({
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
       }
-      // 添加附件内容到系统提示
-      if (attachmentContext) {
-        systemPrompt += attachmentContext;
-      }
+
+      // 附件内容合入用户消息（而非 system prompt），避免重复注入
+      const apiMessages = attachmentContext
+        ? [
+            ...messages,
+            {
+              role: 'user',
+              content: `=== 附件内容 ===\n${attachmentContext}\n\n${inputText.trim()}`,
+            },
+          ]
+        : newMessages;
 
       const result = await window.electronAPI.ai.generateText({
         provider: selectedModel.provider,
@@ -251,7 +257,7 @@ function AIDetachedDialog({
         apiKey: apiKey,
         apiEndpoint: selectedModel.api_endpoint,
         modelType: selectedModel.model_type,
-        messages: newMessages,
+        messages: apiMessages,
         systemPrompt: systemPrompt,
         referenceImage:
           selectedModel.model_type === 'image' && referenceImages.length > 0
@@ -311,37 +317,10 @@ function AIDetachedDialog({
         return;
       }
 
-      // 读取选中附件的内容
-      let attachmentContext = '';
-      if (selectedAttachments.length > 0) {
-        setIsLoadingAttachments(true);
-        try {
-          const selected = attachments.filter((a) =>
-            selectedAttachments.includes(a.id)
-          );
-          const attachmentContents = await Promise.all(
-            selected.map((att) => readAttachmentContent(att))
-          );
-          attachmentContext =
-            '\n\n=== 附件内容 ===\n' + attachmentContents.join('\n\n');
-        } catch (error) {
-          console.error('读取附件失败:', error);
-          setErrorMsg('读取附件内容失败，请重试');
-          setIsGenerating(false);
-          setIsLoadingAttachments(false);
-          return;
-        } finally {
-          setIsLoadingAttachments(false);
-        }
-      }
-
+      // 附件内容已通过历史消息传入，续写无需重复读取
       let systemPrompt = '';
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
-      }
-      // 添加附件内容到系统提示
-      if (attachmentContext) {
-        systemPrompt += attachmentContext;
       }
 
       const result = await window.electronAPI.ai.generateText({
