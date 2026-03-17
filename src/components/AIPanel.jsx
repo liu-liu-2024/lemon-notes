@@ -33,13 +33,13 @@ function AIPanel({
   const [lastFailedText, setLastFailedText] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const [referenceImages, setReferenceImages] = useState([]);
+  const [referenceImageIds, setReferenceImageIds] = useState([]);
   const [showAttachmentImageList, setShowAttachmentImageList] = useState(false);
   const [showDetachedDialog, setShowDetachedDialog] = useState(false);
   const messagesEndRef = useRef(null);
   const selectedModelIdRef = useRef(null);
   const referenceImageInputRef = useRef(null);
   const [selectedAttachments, setSelectedAttachments] = useState([]);
-  const [showAttachmentList, setShowAttachmentList] = useState(false);
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   const [showModelSelector, setShowModelSelector] = useState(false);
   const modelSelectorRef = useRef(null);
@@ -67,6 +67,7 @@ function AIPanel({
   useEffect(() => {
     if (selectedModel?.model_type !== 'image') {
       setReferenceImages([]);
+      setReferenceImageIds([]);
     }
   }, [selectedModel?.model_type]);
 
@@ -582,30 +583,42 @@ function AIPanel({
     setSelectedAttachments((prev) => prev.filter((id) => id !== attachmentId));
   };
 
-  // 切换附件图片列表显示
-  const handleSelectFromAttachments = () => {
-    setShowAttachmentImageList(!showAttachmentImageList);
-  };
-
-  // 选择附件图片作为参考图
+  // 切换附件选中状态：图片模型+图片 → 参考图；其余 → 文本附件
   const handleSelectAttachmentImage = async (attachment) => {
-    try {
-      // 读取附件文件
-      const result = await window.electronAPI.attachment.readFile({
-        filePath: attachment.file_path,
-        asBase64: true, // 图片需要 base64 格式
-      });
+    const isImage =
+      attachment.file_type && attachment.file_type.startsWith('image/');
+    const useAsReference = isImage && selectedModel?.model_type === 'image';
 
-      if (!result.success) {
-        throw new Error(result.error || '读取失败');
+    if (useAsReference) {
+      if (referenceImageIds.includes(attachment.id)) {
+        // 取消选中：从参考图列表移除
+        const idx = referenceImageIds.indexOf(attachment.id);
+        setReferenceImages((prev) => prev.filter((_, i) => i !== idx));
+        setReferenceImageIds((prev) =>
+          prev.filter((id) => id !== attachment.id)
+        );
+      } else {
+        // 选中：读取为 base64 加入参考图
+        try {
+          const result = await window.electronAPI.attachment.readFile({
+            filePath: attachment.file_path,
+            asBase64: true,
+          });
+          if (!result.success) throw new Error(result.error || '读取失败');
+          setReferenceImages((prev) => [...prev, result.content]);
+          setReferenceImageIds((prev) => [...prev, attachment.id]);
+        } catch (error) {
+          console.error('读取附件图片失败:', error);
+          setErrorMsg('读取附件图片失败: ' + error.message);
+        }
       }
-
-      // 添加到参考图列表
-      setReferenceImages((prev) => [...prev, result.content]);
-      setShowAttachmentImageList(false);
-    } catch (error) {
-      console.error('读取附件图片失败:', error);
-      setErrorMsg('读取附件图片失败: ' + error.message);
+    } else {
+      // 非图片或非图片模型：切换文本附件
+      setSelectedAttachments((prev) =>
+        prev.includes(attachment.id)
+          ? prev.filter((id) => id !== attachment.id)
+          : [...prev, attachment.id]
+      );
     }
   };
 
@@ -644,14 +657,19 @@ function AIPanel({
                 setSelectedModel(m);
               }}
               disabled={isGenerating}
-              title={selectedModel ? `${selectedModel.name} (${selectedModel.provider})` : '选择模型'}
+              title={
+                selectedModel
+                  ? `${selectedModel.name} (${selectedModel.provider})`
+                  : '选择模型'
+              }
             >
               {models.length === 0 ? (
                 <option value="">请先添加模型</option>
               ) : (
                 models.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name}{m.model_type === 'image' ? ' 🖼' : ''}
+                    {m.name}
+                    {m.model_type === 'image' ? ' 🖼' : ''}
                   </option>
                 ))
               )}
@@ -827,11 +845,11 @@ function AIPanel({
           </div>
 
           <div className="chat-input-area">
-            {/* 工具栏：参考图按钮 + 附件选择器 */}
+            {/* 工具栏 */}
             <div className="input-toolbar">
-              {/* 参考图按钮区域 — 仅图片模型显示 */}
+              {/* 图片模型：上传参考图 */}
               {selectedModel?.model_type === 'image' && (
-                <div className="reference-image-buttons">
+                <>
                   <input
                     ref={referenceImageInputRef}
                     type="file"
@@ -850,7 +868,6 @@ function AIPanel({
                       reader.readAsDataURL(file);
                     }}
                   />
-
                   <button
                     className="btn-reference-image"
                     onClick={() => referenceImageInputRef.current?.click()}
@@ -858,75 +875,26 @@ function AIPanel({
                   >
                     🖼 上传参考图
                   </button>
-                  <button
-                    className="btn-select-from-attachments"
-                    onClick={handleSelectFromAttachments}
-                    disabled={
-                      !currentNoteId ||
-                      !attachments ||
-                      attachments.filter(
-                        (att) =>
-                          att.file_type && att.file_type.startsWith('image/')
-                      ).length === 0
-                    }
-                    title="从附件选择参考图"
-                  >
-                    📎 从附件选择
-                  </button>
-                </div>
+                </>
               )}
 
-              {/* 附件选择器 */}
+              {/* 统一附件按钮 */}
               {currentNoteId && attachments && attachments.length > 0 && (
-                <div className="attachment-selector-inline">
-                  <button
-                    className="btn-toggle-attachments"
-                    onClick={() => setShowAttachmentList(!showAttachmentList)}
-                  >
-                    📎 附件 ({attachments.length})
-                    {selectedAttachments.length > 0 && ` - 已选${selectedAttachments.length}个`}
-                    <span className="toggle-icon">
-                      {showAttachmentList ? '▼' : '▶'}
-                    </span>
-                  </button>
-                </div>
+                <button
+                  className={`btn-toggle-attachments${showAttachmentImageList ? ' active' : ''}`}
+                  onClick={() =>
+                    setShowAttachmentImageList(!showAttachmentImageList)
+                  }
+                >
+                  📎 附件 ({attachments.length})
+                  {selectedAttachments.length + referenceImageIds.length > 0 &&
+                    ` · 已选 ${selectedAttachments.length + referenceImageIds.length}`}
+                  <span className="toggle-icon">
+                    {showAttachmentImageList ? '▼' : '▶'}
+                  </span>
+                </button>
               )}
             </div>
-
-            {/* 附件列表弹出层 */}
-            {currentNoteId &&
-              attachments &&
-              attachments.length > 0 &&
-              showAttachmentList && (
-                <div className="attachment-list-popup">
-                  {attachments.map((att) => (
-                    <div
-                      key={att.id}
-                      className={`attachment-item ${
-                        selectedAttachments.includes(att.id) ? 'selected' : ''
-                      }`}
-                      onClick={() => handleToggleAttachment(att.id)}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleToggleAttachment(att.id);
-                        }
-                      }}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedAttachments.includes(att.id)}
-                        readOnly
-                      />
-                      <span className="attachment-name" title={att.file_name}>
-                        {att.file_name}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
 
             {/* 已选附件标签 */}
             {selectedAttachments.length > 0 && (
@@ -947,103 +915,94 @@ function AIPanel({
               </div>
             )}
 
-            {/* 参考图上传区 — 仅图片模型显示 */}
-            {selectedModel?.model_type === 'image' && (
-              <div className="reference-image-row">
+            {/* 附件选择弹层 */}
+            {showAttachmentImageList &&
+              attachments &&
+              attachments.length > 0 && (
+                <div className="attachment-image-list">
+                  {(attachments || []).map((att) => {
+                    const isImage =
+                      att.file_type && att.file_type.startsWith('image/');
+                    const actualFileName = att.file_path
+                      ? att.file_path.split(/[/\\]/).pop()
+                      : att.file_name;
+                    const isSelected =
+                      referenceImageIds.includes(att.id) ||
+                      selectedAttachments.includes(att.id);
 
-                {/* 附件图片列表 */}
-                {showAttachmentImageList && (
-                  <div className="attachment-image-list">
-                    {(() => {
-                      const imageAttachments = attachments.filter(
-                        (att) =>
-                          att.file_type && att.file_type.startsWith('image/')
-                      );
-
-                      if (imageAttachments.length === 0) {
-                        return (
-                          <div className="no-image-attachments">
-                            当前笔记没有图片附件
-                          </div>
-                        );
-                      }
-
-                      return imageAttachments.map((att) => {
-                        // 从 file_path 中提取实际的文件名
-                        const actualFileName = att.file_path
-                          ? att.file_path.split(/[/\\]/).pop()
-                          : att.file_name;
-
-                        return (
-                          <div
-                            key={att.id}
-                            className="attachment-image-item"
-                            onClick={() => handleSelectAttachmentImage(att)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyPress={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                handleSelectAttachmentImage(att);
-                              }
-                            }}
-                          >
-                            <button
-                              className="attachment-image-delete"
-                              onClick={(e) =>
-                                handleDeleteAttachmentImage(e, att)
-                              }
-                              title="删除附件"
-                              aria-label="删除附件"
-                            >
-                              ×
-                            </button>
-                            <img
-                              src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
-                              alt={att.file_name}
-                              className="attachment-image-thumb"
-                              onError={(e) => {
-                                console.error('图片加载失败:', att);
-                                e.target.style.display = 'none';
-                              }}
-                            />
-                            <span className="attachment-image-name">
-                              {att.file_name}
-                            </span>
-                          </div>
-                        );
-                      });
-                    })()}
-                  </div>
-                )}
-
-                {/* 参考图预览 */}
-                {referenceImages.length > 0 && (
-                  <div className="reference-images-preview">
-                    {referenceImages.map((img, index) => (
-                      <div key={index} className="reference-image-item">
-                        <img
-                          src={img}
-                          alt={`参考图 ${index + 1}`}
-                          className="reference-image-thumb"
-                        />
-                        <button
-                          className="reference-image-remove"
-                          onClick={() =>
-                            setReferenceImages((prev) =>
-                              prev.filter((_, i) => i !== index)
-                            )
+                    return (
+                      <div
+                        key={att.id}
+                        className={`attachment-image-item${isSelected ? ' selected' : ''}`}
+                        onClick={() => handleSelectAttachmentImage(att)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectAttachmentImage(att);
                           }
-                          title="移除参考图"
+                        }}
+                      >
+                        <button
+                          className="attachment-image-delete"
+                          onClick={(e) => handleDeleteAttachmentImage(e, att)}
+                          title="删除附件"
+                          aria-label="删除附件"
                         >
                           ×
                         </button>
+                        {isImage ? (
+                          <img
+                            src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
+                            alt={att.file_name}
+                            className="attachment-image-thumb"
+                            onError={(e) => {
+                              console.error('图片加载失败:', att);
+                              e.target.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <div className="attachment-file-icon">📄</div>
+                        )}
+                        <span className="attachment-image-name">
+                          {att.file_name}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
+
+            {/* 参考图预览 — 仅图片模型 */}
+            {selectedModel?.model_type === 'image' &&
+              referenceImages.length > 0 && (
+                <div className="reference-images-preview">
+                  {referenceImages.map((img, index) => (
+                    <div key={index} className="reference-image-item">
+                      <img
+                        src={img}
+                        alt={`参考图 ${index + 1}`}
+                        className="reference-image-thumb"
+                      />
+                      <button
+                        className="reference-image-remove"
+                        onClick={() => {
+                          setReferenceImages((prev) =>
+                            prev.filter((_, i) => i !== index)
+                          );
+                          setReferenceImageIds((prev) =>
+                            prev.filter((_, i) => i !== index)
+                          );
+                        }}
+                        title="移除参考图"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             <textarea
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}

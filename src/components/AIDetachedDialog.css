@@ -971,6 +971,12 @@
   min-width: 70px;
 }
 
+.btn-compact.active {
+  background: var(--lemon-50, #f7fee7);
+  border-color: var(--lemon-400, #a3e635);
+  color: var(--lemon-700, #4d7c0f);
+}
+
 .btn-reference,
 .btn-select {
   min-width: 65px;

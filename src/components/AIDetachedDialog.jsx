@@ -31,11 +31,11 @@ function AIDetachedDialog({
   const [lastFailedText, setLastFailedText] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const [referenceImages, setReferenceImages] = useState([]);
+  const [referenceImageIds, setReferenceImageIds] = useState([]);
   const [showAttachmentImageList, setShowAttachmentImageList] = useState(false);
   const messagesEndRef = useRef(null);
   const referenceImageInputRef = useRef(null);
   const [selectedAttachments, setSelectedAttachments] = useState([]);
-  const [showAttachmentList, setShowAttachmentList] = useState(false);
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   const [showModelSelector, setShowModelSelector] = useState(false);
   const modelSelectorRef = useRef(null);
@@ -98,6 +98,7 @@ function AIDetachedDialog({
   useEffect(() => {
     if (selectedModel?.model_type !== 'image') {
       setReferenceImages([]);
+      setReferenceImageIds([]);
     }
   }, [selectedModel?.model_type]);
 
@@ -458,14 +459,43 @@ function AIDetachedDialog({
     }
   };
 
-  const handleToggleAttachment = (attachmentId) => {
-    setSelectedAttachments((prev) => {
-      if (prev.includes(attachmentId)) {
-        return prev.filter((id) => id !== attachmentId);
+  const handleToggleAttachment = async (attachmentId) => {
+    const attachment = attachments.find((a) => a.id === attachmentId);
+    const isImage = attachment?.file_type?.startsWith('image/');
+    const useAsReference = isImage && selectedModel?.model_type === 'image';
+
+    if (useAsReference) {
+      if (referenceImageIds.includes(attachmentId)) {
+        const idx = referenceImageIds.indexOf(attachmentId);
+        setReferenceImages((prev) => prev.filter((_, i) => i !== idx));
+        setReferenceImageIds((prev) =>
+          prev.filter((id) => id !== attachmentId)
+        );
+        setSelectedAttachments((prev) =>
+          prev.filter((id) => id !== attachmentId)
+        );
       } else {
-        return [...prev, attachmentId];
+        try {
+          const result = await window.electronAPI.attachment.readFile({
+            filePath: attachment.file_path,
+            asBase64: true,
+          });
+          if (!result.success) throw new Error(result.error || '读取失败');
+          setReferenceImages((prev) => [...prev, result.content]);
+          setReferenceImageIds((prev) => [...prev, attachmentId]);
+          setSelectedAttachments((prev) => [...prev, attachmentId]);
+        } catch (error) {
+          console.error('读取附件图片失败:', error);
+          setErrorMsg('读取附件图片失败: ' + error.message);
+        }
       }
-    });
+    } else {
+      setSelectedAttachments((prev) =>
+        prev.includes(attachmentId)
+          ? prev.filter((id) => id !== attachmentId)
+          : [...prev, attachmentId]
+      );
+    }
   };
 
   const handleRemoveAttachment = (attachmentId) => {
@@ -519,51 +549,6 @@ function AIDetachedDialog({
     }
   };
 
-  // 切换附件图片列表显示
-  const handleSelectFromAttachments = () => {
-    setShowAttachmentImageList(!showAttachmentImageList);
-  };
-
-  // 选择附件图片作为参考图
-  const handleSelectAttachmentImage = async (attachment) => {
-    try {
-      // 读取附件文件
-      const result = await window.electronAPI.attachment.readFile({
-        filePath: attachment.file_path,
-        asBase64: true, // 图片需要 base64 格式
-      });
-
-      if (!result.success) {
-        throw new Error(result.error || '读取失败');
-      }
-
-      // 添加到参考图列表
-      setReferenceImages((prev) => [...prev, result.content]);
-      setShowAttachmentImageList(false);
-    } catch (error) {
-      console.error('读取附件图片失败:', error);
-      setErrorMsg('读取附件图片失败: ' + error.message);
-    }
-  };
-
-  // 删除附件图片
-  const handleDeleteAttachmentImage = async (e, attachment) => {
-    e.stopPropagation(); // 阻止事件冒泡，避免触发选择
-
-    if (!window.confirm(`确定要删除附件 "${attachment.file_name}" 吗？`)) {
-      return;
-    }
-
-    try {
-      if (onDeleteAttachment) {
-        await onDeleteAttachment(attachment.id, attachment.file_path);
-      }
-    } catch (error) {
-      console.error('删除附件失败:', error);
-      setErrorMsg('删除附件失败: ' + error.message);
-    }
-  };
-
   const handleClose = () => {
     // 关闭时将当前的 messages 和 referenceImages 传递回父组件
     if (onClose) {
@@ -604,24 +589,33 @@ function AIDetachedDialog({
         >
           <div className="ai-detached-header">
             <div className="header-left">
-              <h2>AI 对话 - 独立窗口 <span className="hint-text">(ESC 关闭)</span></h2>
+              <h2>
+                AI 对话 - 独立窗口 <span className="hint-text">(ESC 关闭)</span>
+              </h2>
               {/* 模型选择下拉框 */}
               <select
                 className="model-select-compact"
                 value={selectedModel?.id || ''}
                 onChange={(e) => {
-                  const m = models.find((m) => m.id === parseInt(e.target.value));
+                  const m = models.find(
+                    (m) => m.id === parseInt(e.target.value)
+                  );
                   setSelectedModel(m);
                 }}
                 disabled={isGenerating}
-                title={selectedModel ? `${selectedModel.name} (${selectedModel.provider})` : '选择模型'}
+                title={
+                  selectedModel
+                    ? `${selectedModel.name} (${selectedModel.provider})`
+                    : '选择模型'
+                }
               >
                 {models.length === 0 ? (
                   <option value="">请先添加模型</option>
                 ) : (
                   models.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name}{m.model_type === 'image' ? ' 🖼' : ''}
+                      {m.name}
+                      {m.model_type === 'image' ? ' 🖼' : ''}
                     </option>
                   ))
                 )}
@@ -801,20 +795,23 @@ function AIDetachedDialog({
               />
               {/* 紧凑控制栏：附件 + 参考图按钮 + 操作按钮 */}
               <div className="compact-controls-row">
-                {/* 附件选择按钮 */}
+                {/* 统一附件按钮 */}
                 {currentNoteId && attachments && attachments.length > 0 && (
                   <button
-                    className="btn-compact btn-attachments"
-                    onClick={() => setShowAttachmentList(!showAttachmentList)}
+                    className={`btn-compact btn-attachments${showAttachmentImageList ? ' active' : ''}`}
+                    onClick={() =>
+                      setShowAttachmentImageList(!showAttachmentImageList)
+                    }
                     title={`附件 (${attachments.length}个)${selectedAttachments.length > 0 ? ` - 已选${selectedAttachments.length}个` : ''}`}
                   >
                     📎 附件
-                    {selectedAttachments.length > 0 &&
-                      ` (${selectedAttachments.length})`}
+                    {selectedAttachments.length + referenceImageIds.length >
+                      0 &&
+                      ` (${selectedAttachments.length + referenceImageIds.length})`}
                   </button>
                 )}
 
-                {/* 参考图按钮 — 仅图片模型显示 */}
+                {/* 图片模型：上传参考图 */}
                 {selectedModel?.model_type === 'image' && (
                   <>
                     <input
@@ -835,28 +832,12 @@ function AIDetachedDialog({
                         reader.readAsDataURL(file);
                       }}
                     />
-
                     <button
                       className="btn-compact btn-reference"
                       onClick={() => referenceImageInputRef.current?.click()}
                       title="上传参考图"
                     >
                       🖼 上传
-                    </button>
-                    <button
-                      className="btn-compact btn-select"
-                      onClick={handleSelectFromAttachments}
-                      disabled={
-                        !currentNoteId ||
-                        !attachments ||
-                        attachments.filter(
-                          (att) =>
-                            att.file_type && att.file_type.startsWith('image/')
-                        ).length === 0
-                      }
-                      title="从附件选择"
-                    >
-                      📎 选择
                     </button>
                   </>
                 )}
@@ -896,7 +877,7 @@ function AIDetachedDialog({
               {currentNoteId &&
                 attachments &&
                 attachments.length > 0 &&
-                showAttachmentList && (
+                showAttachmentImageList && (
                   <div className="compact-attachment-list">
                     {attachments.map((att) => (
                       <div
@@ -908,7 +889,10 @@ function AIDetachedDialog({
                         <div className="attachment-item-main">
                           <input
                             type="checkbox"
-                            checked={selectedAttachments.includes(att.id)}
+                            checked={
+                              selectedAttachments.includes(att.id) ||
+                              referenceImageIds.includes(att.id)
+                            }
                             onChange={() => handleToggleAttachment(att.id)}
                           />
                           <span className="attachment-icon">
@@ -1002,102 +986,41 @@ function AIDetachedDialog({
                 )}
             </div>
 
-            {/* 参考图和附件图片列表 */}
-            {selectedModel?.model_type === 'image' && (
-              <>
-                {/* 附件图片列表 */}
-                {showAttachmentImageList && (
-                  <div className="attachment-image-list">
-                    {(() => {
-                      const imageAttachments = attachments.filter(
-                        (att) =>
-                          att.file_type && att.file_type.startsWith('image/')
-                      );
-
-                      if (imageAttachments.length === 0) {
-                        return (
-                          <div className="no-image-attachments">
-                            当前笔记没有图片附件
-                          </div>
-                        );
-                      }
-
-                      return imageAttachments.map((att) => {
-                        // 从 file_path 中提取实际的文件名
-                        const actualFileName = att.file_path
-                          ? att.file_path.split(/[/\\]/).pop()
-                          : att.file_name;
-
-                        return (
-                          <div
-                            key={att.id}
-                            className="attachment-image-item"
-                            onClick={() => handleSelectAttachmentImage(att)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyPress={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                handleSelectAttachmentImage(att);
-                              }
-                            }}
-                          >
-                            <button
-                              className="attachment-image-delete"
-                              onClick={(e) =>
-                                handleDeleteAttachmentImage(e, att)
-                              }
-                              title="删除附件"
-                              aria-label="删除附件"
-                            >
-                              ×
-                            </button>
-                            <img
-                              src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
-                              alt={att.file_name}
-                              className="attachment-image-thumb"
-                              onError={(e) => {
-                                console.error('图片加载失败:', att);
-                                e.target.style.display = 'none';
-                              }}
-                            />
-                            <span className="attachment-image-name">
-                              {att.file_name}
-                            </span>
-                          </div>
-                        );
-                      });
-                    })()}
-                  </div>
-                )}
-
-                {/* 参考图预览 */}
-                {referenceImages.length > 0 && (
-                  <div className="reference-images-preview">
-                    {referenceImages.map((img, index) => (
-                      <div key={index} className="reference-image-item">
-                        <img
-                          src={img}
-                          alt={`参考图 ${index + 1}`}
-                          className="reference-image-thumb"
-                        />
-                        <button
-                          className="reference-image-remove"
-                          onClick={() =>
-                            setReferenceImages((prev) =>
-                              prev.filter((_, i) => i !== index)
-                            )
-                          }
-                          title="移除参考图"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+            {/* 参考图预览 — 仅图片模型 */}
+            {selectedModel?.model_type === 'image' &&
+              referenceImages.length > 0 && (
+                <div className="reference-images-preview">
+                  {referenceImages.map((img, index) => (
+                    <div key={index} className="reference-image-item">
+                      <img
+                        src={img}
+                        alt={`参考图 ${index + 1}`}
+                        className="reference-image-thumb"
+                      />
+                      <button
+                        className="reference-image-remove"
+                        onClick={() => {
+                          setReferenceImages((prev) =>
+                            prev.filter((_, i) => i !== index)
+                          );
+                          setReferenceImageIds((prev) =>
+                            prev.filter((_, i) => i !== index)
+                          );
+                          setSelectedAttachments((prev) => {
+                            const removedId = referenceImageIds[index];
+                            return removedId
+                              ? prev.filter((id) => id !== removedId)
+                              : prev;
+                          });
+                        }}
+                        title="移除参考图"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
           </div>
         </div>
       </Rnd>
