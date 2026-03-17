@@ -162,9 +162,6 @@ function AIPanel({
   const handleAutoGenerate = async (text) => {
     if (!text.trim()) return;
 
-    // 添加用户消息到历史
-    const userMessage = { role: 'user', content: text.trim() };
-    setMessages([userMessage]);
     setIsGenerating(true);
     setErrorMsg(null);
     setLastFailedText(null);
@@ -181,8 +178,8 @@ function AIPanel({
         return;
       }
 
-      // 读取选中附件的内容
-      let attachmentContext = '';
+      // 构建用户消息，若有选中附件则将内容嵌入消息并记录文件名
+      let userMessage = { role: 'user', content: text.trim() };
       if (selectedAttachments.length > 0) {
         setIsLoadingAttachments(true);
         try {
@@ -192,7 +189,13 @@ function AIPanel({
           const attachmentContents = await Promise.all(
             selected.map((att) => readAttachmentContent(att))
           );
-          attachmentContext = attachmentContents.join('\n\n');
+          const attachmentContext = attachmentContents.join('\n\n');
+          userMessage = {
+            role: 'user',
+            content: `=== 附件内容 ===\n${attachmentContext}\n\n${text.trim()}`,
+            displayContent: text.trim(),
+            attachmentNames: selected.map((a) => a.file_name),
+          };
         } catch (error) {
           console.error('读取附件失败:', error);
           setErrorMsg('读取附件内容失败，请重试');
@@ -204,19 +207,14 @@ function AIPanel({
         }
       }
 
+      // 添加用户消息到历史
+      setMessages([userMessage]);
+
       // 构建系统提示（如果启用笔记上下文）
       let systemPrompt = '';
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
       }
-
-      // 附件内容合入用户消息（而非 system prompt），避免重复注入
-      const apiUserMessage = attachmentContext
-        ? {
-            role: 'user',
-            content: `=== 附件内容 ===\n${attachmentContext}\n\n${text.trim()}`,
-          }
-        : userMessage;
 
       // 调用 AI API（通过主进程）
       const result = await window.electronAPI.ai.generateText({
@@ -225,7 +223,7 @@ function AIPanel({
         apiKey: apiKey,
         apiEndpoint: selectedModel.api_endpoint,
         modelType: selectedModel.model_type,
-        messages: [apiUserMessage],
+        messages: [userMessage],
         systemPrompt: systemPrompt,
         referenceImage:
           selectedModel.model_type === 'image' && referenceImages.length > 0
@@ -257,7 +255,7 @@ function AIPanel({
       console.error('Generation error:', error);
       setErrorMsg('生成失败，请检查网络连接和 API 配置');
       setLastFailedText(text);
-      setMessages([userMessage]);
+      setMessages([]);
     } finally {
       setIsGenerating(false);
     }
@@ -377,9 +375,12 @@ function AIPanel({
     if (!inputText.trim()) return;
 
     // 添加用户消息到历史
-    const userMessage = { role: 'user', content: inputText.trim() };
-    const newMessages = [...messages, userMessage];
-    setMessages(newMessages);
+    const inputContent = inputText.trim();
+    const prevMessages = messages; // 记录快照，用于失败回滚
+
+    // 先显示用户消息（附件内容读取完成后会更新为完整版本）
+    const cleanUserMessage = { role: 'user', content: inputContent };
+    setMessages([...prevMessages, cleanUserMessage]);
     setInputText('');
     setIsGenerating(true);
     setErrorMsg(null);
@@ -392,11 +393,12 @@ function AIPanel({
       if (!apiKey) {
         setErrorMsg(`请先配置 ${selectedModel.provider} 的 API Key`);
         setIsGenerating(false);
+        setMessages(prevMessages);
         return;
       }
 
-      // 读取选中附件的内容
-      let attachmentContext = '';
+      // 构建用户消息，若有选中附件则将内容嵌入消息并记录文件名
+      let userMessage = cleanUserMessage;
       if (selectedAttachments.length > 0) {
         setIsLoadingAttachments(true);
         try {
@@ -406,34 +408,34 @@ function AIPanel({
           const attachmentContents = await Promise.all(
             selected.map((att) => readAttachmentContent(att))
           );
-          attachmentContext = attachmentContents.join('\n\n');
+          const attachmentContext = attachmentContents.join('\n\n');
+          userMessage = {
+            role: 'user',
+            content: `=== 附件内容 ===\n${attachmentContext}\n\n${inputContent}`,
+            displayContent: inputContent,
+            attachmentNames: selected.map((a) => a.file_name),
+          };
+          // 用完整版本更新消息（附件名作为标签显示）
+          setMessages([...prevMessages, userMessage]);
         } catch (error) {
           console.error('读取附件失败:', error);
           setErrorMsg('读取附件内容失败，请重试');
           setIsGenerating(false);
           setIsLoadingAttachments(false);
+          setMessages(prevMessages);
           return;
         } finally {
           setIsLoadingAttachments(false);
         }
       }
 
+      const newMessages = [...prevMessages, userMessage];
+
       // 构建系统提示（如果启用笔记上下文）
       let systemPrompt = '';
       if (useNoteContext && noteContent) {
         systemPrompt = `当前笔记内容：\n${noteContent}\n\n请基于以上笔记内容回答用户的问题。`;
       }
-
-      // 附件内容合入用户消息（而非 system prompt），避免重复注入
-      const apiMessages = attachmentContext
-        ? [
-            ...messages,
-            {
-              role: 'user',
-              content: `=== 附件内容 ===\n${attachmentContext}\n\n${inputText.trim()}`,
-            },
-          ]
-        : newMessages;
 
       // 调用 AI API（通过主进程）
       const result = await window.electronAPI.ai.generateText({
@@ -442,7 +444,7 @@ function AIPanel({
         apiKey: apiKey,
         apiEndpoint: selectedModel.api_endpoint,
         modelType: selectedModel.model_type,
-        messages: apiMessages,
+        messages: newMessages,
         systemPrompt: systemPrompt,
         referenceImage:
           selectedModel.model_type === 'image' && referenceImages.length > 0
@@ -467,14 +469,12 @@ function AIPanel({
         }
       } else {
         setErrorMsg(`生成失败: ${result.error}`);
-        // 移除失败的用户消息
-        setMessages(messages);
+        setMessages(prevMessages);
       }
     } catch (error) {
       console.error('Generation error:', error);
       setErrorMsg('生成失败，请检查网络连接和 API 配置');
-      // 移除失败的用户消息
-      setMessages(messages);
+      setMessages(prevMessages);
     } finally {
       setIsGenerating(false);
     }
@@ -503,7 +503,7 @@ function AIPanel({
         if (msg.type === 'image') {
           return `<p><strong>${role}：</strong></p><img src="${msg.content}" style="max-width:100%;" />`;
         }
-        const escapedContent = msg.content
+        const escapedContent = (msg.displayContent ?? msg.content)
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
@@ -779,7 +779,18 @@ function AIPanel({
                     />
                   </div>
                 ) : (
-                  <div className="message-content">{msg.content}</div>
+                  <div className="message-content">
+                    {msg.attachmentNames?.length > 0 && (
+                      <div className="message-attachment-tags">
+                        {msg.attachmentNames.map((name) => (
+                          <span key={name} className="message-attachment-tag">
+                            📎 {name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {msg.displayContent ?? msg.content}
+                  </div>
                 )}
                 {msg.role === 'assistant' && (
                   <div className="message-actions">

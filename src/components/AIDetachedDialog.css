@@ -368,6 +368,22 @@
   color: white;
 }
 
+.ai-detached-content .message-attachment-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.ai-detached-content .message-attachment-tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
 .ai-detached-content .message.assistant .message-content {
   background: var(--bg-secondary, #f7f7f7);
   color: var(--text-primary, #37352f);

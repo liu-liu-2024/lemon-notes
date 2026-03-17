@@ -464,6 +464,22 @@
   opacity: 0.6;
 }
 
+.message-attachment-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.message-attachment-tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--lemon-100, #ecfccb);
+  color: var(--lemon-700, #4d7c0f);
+  border: 1px solid var(--lemon-200, #d9f99d);
+}
+
 .message-image {
   max-width: 100%;
   border-radius: var(--radius-md);
