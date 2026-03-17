@@ -919,23 +919,28 @@ function AIPanel({
             {showAttachmentImageList &&
               attachments &&
               attachments.length > 0 && (
-                <div className="attachment-image-list">
-                  {(attachments || []).map((att) => {
+                <div className="attachment-select-list">
+                  {attachments.map((att) => {
                     const isImage =
                       att.file_type && att.file_type.startsWith('image/');
+                    const isPdf =
+                      att.file_type === 'application/pdf' ||
+                      att.file_name?.toLowerCase().endsWith('.pdf');
                     const actualFileName = att.file_path
                       ? att.file_path.split(/[/\\]/).pop()
                       : att.file_name;
+                    const isRefImage = referenceImageIds.includes(att.id);
                     const isSelected =
-                      referenceImageIds.includes(att.id) ||
-                      selectedAttachments.includes(att.id);
+                      isRefImage || selectedAttachments.includes(att.id);
+                    const fileIcon = isImage ? '🖼️' : isPdf ? '📕' : '📄';
 
                     return (
                       <div
                         key={att.id}
-                        className={`attachment-image-item${isSelected ? ' selected' : ''}`}
+                        className={`attachment-select-item${isSelected ? ' selected' : ''}`}
                         onClick={() => handleSelectAttachmentImage(att)}
-                        role="button"
+                        role="checkbox"
+                        aria-checked={isSelected}
                         tabIndex={0}
                         onKeyPress={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -944,30 +949,40 @@ function AIPanel({
                           }
                         }}
                       >
-                        <button
-                          className="attachment-image-delete"
-                          onClick={(e) => handleDeleteAttachmentImage(e, att)}
-                          title="删除附件"
-                          aria-label="删除附件"
-                        >
-                          ×
-                        </button>
-                        {isImage ? (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          readOnly
+                          className="attachment-select-checkbox"
+                          tabIndex={-1}
+                        />
+                        {isImage &&
+                        isRefImage &&
+                        selectedModel?.model_type === 'image' ? (
                           <img
                             src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
                             alt={att.file_name}
-                            className="attachment-image-thumb"
+                            className="attachment-select-thumb"
                             onError={(e) => {
-                              console.error('图片加载失败:', att);
                               e.target.style.display = 'none';
                             }}
                           />
                         ) : (
-                          <div className="attachment-file-icon">📄</div>
+                          <span className="attachment-select-icon">
+                            {fileIcon}
+                          </span>
                         )}
-                        <span className="attachment-image-name">
+                        <span
+                          className="attachment-select-name"
+                          title={att.file_name}
+                        >
                           {att.file_name}
                         </span>
+                        {isRefImage && (
+                          <span className="attachment-select-badge">
+                            参考图
+                          </span>
+                        )}
                       </div>
                     );
                   })}

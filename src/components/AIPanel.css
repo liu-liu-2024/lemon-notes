@@ -576,11 +576,6 @@
   flex: 1;
 }
 
-.attachment-image-list {
-  flex-shrink: 0;
-  padding: 0;
-}
-
 /* — Chat Input — */
 .chat-input-area {
   flex-shrink: 0;
@@ -1236,119 +1231,79 @@
   cursor: not-allowed;
 }
 
-/* 附件图片列表 */
-.attachment-image-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 8px;
-  padding: 12px;
+/* 附件选择列表（复选框样式） */
+.attachment-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
   background: var(--surface-secondary);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
   margin-bottom: 8px;
-  max-height: 200px;
+  max-height: 220px;
   overflow-y: auto;
 }
 
-.attachment-image-item {
-  position: relative;
+.attachment-select-item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px;
-  background: var(--surface-primary);
-  border: 2px solid var(--border-default);
-  border-radius: var(--radius-md);
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all var(--duration-fast);
+  user-select: none;
+  transition: background var(--duration-fast);
 }
 
-.attachment-image-item:hover {
-  border-color: var(--lemon-400);
-  background: var(--lemon-50);
+.attachment-select-item:hover {
+  background: var(--surface-primary);
 }
 
-.attachment-image-item.selected {
-  border-color: var(--lemon-500, #84cc16);
-  background: var(--lemon-100, #ecfccb);
+.attachment-select-item.selected {
+  background: var(--lemon-50, #f7fee7);
 }
 
-.attachment-image-item.selected::after {
-  content: '✓';
-  position: absolute;
-  top: 4px;
-  right: 24px;
-  font-size: 12px;
-  font-weight: bold;
-  color: var(--lemon-600, #65a30d);
-  background: white;
-  border-radius: 50%;
-  width: 16px;
-  height: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 16px;
-  text-align: center;
+.attachment-select-checkbox {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: var(--lemon-500, #84cc16);
 }
 
-.attachment-image-delete {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  background: rgba(0, 0, 0, 0.6);
-  color: white;
-  border: none;
-  border-radius: 50%;
+.attachment-select-icon {
+  flex-shrink: 0;
   font-size: 16px;
   line-height: 1;
-  cursor: pointer;
-  opacity: 0;
-  transition: all var(--duration-fast);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.attachment-image-item:hover .attachment-image-delete {
-  opacity: 1;
-}
-
-.attachment-image-delete:hover {
-  background: rgba(220, 38, 38, 0.9);
-  transform: scale(1.1);
-}
-
-.attachment-image-thumb {
-  width: 80px;
-  height: 80px;
+.attachment-select-thumb {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
   object-fit: cover;
   border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
 }
 
-.attachment-file-icon {
-  width: 80px;
-  height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--ink-100, #f3f4f6);
-}
-
-.attachment-image-name {
-  font-size: 11px;
-  color: var(--ink-600);
-  text-align: center;
+.attachment-select-name {
+  flex: 1;
+  font-size: 13px;
+  color: var(--ink-700);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
+}
+
+.attachment-select-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--lemon-200, #d9f99d);
+  color: var(--lemon-800, #3f6212);
+  font-weight: 500;
 }
 
 .no-image-attachments {
