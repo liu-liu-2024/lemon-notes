@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>柠檬 - 数据检查工具</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #fafaf8;
+    }
+    .container {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #1a1918;
+      margin-bottom: 10px;
+    }
+    button {
+      background: #facc15;
+      color: #1a1918;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 10px 10px 10px 0;
+    }
+    button:hover {
+      background: #ffc700;
+    }
+    .info {
+      background: #f5f3ff;
+      border-left: 4px solid #7c3aed;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 4px;
+    }
+    .success {
+      background: #d1fae5;
+      border-left: 4px solid #10b981;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 4px;
+    }
+    .error {
+      background: #fee2e2;
+      border-left: 4px solid #ef4444;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 4px;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+    }
+    .data-table th, .data-table td {
+      border: 1px solid #e3e1dd;
+      padding: 12px;
+      text-align: left;
+    }
+    .data-table th {
+      background: #f5f4f1;
+      font-weight: 600;
+    }
+    pre {
+      background: #f5f4f1;
+      padding: 15px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🍋 柠檬笔记 - 数据检查工具</h1>
+    <p>检查 IndexedDB 中的数据是否完整</p>
+
+    <div>
+      <button onclick="checkData()">检查数据</button>
+      <button onclick="exportData()">导出数据</button>
+      <button onclick="clearResults()">清空结果</button>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script>
+    const themeStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'themes',
+    });
+
+    const noteStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'notes',
+    });
+
+    const attachmentStore = localforage.createInstance({
+      name: 'lemon',
+      storeName: 'attachments',
+    });
+
+    async function checkData() {
+      const resultsDiv = document.getElementById('results');
+      resultsDiv.innerHTML = '<div class="info">正在检查数据...</div>';
+
+      try {
+        // 检查主题
+        const themes = await themeStore.getItem('all') || [];
+        console.log('主题数据:', themes);
+
+        // 检查笔记
+        const notes = await noteStore.getItem('all') || [];
+        console.log('笔记数据:', notes);
+
+        // 检查附件
+        const attachments = await attachmentStore.getItem('all') || [];
+        console.log('附件数据:', attachments);
+
+        let html = '<div class="success"><strong>✅ 数据检查完成</strong></div>';
+
+        // 主题统计
+        html += `
+          <h3>📁 主题统计</h3>
+          <p><strong>主题总数:</strong> ${themes.length}</p>
+        `;
+
+        if (themes.length > 0) {
+          html += '<table class="data-table"><thead><tr><th>ID</th><th>名称</th><th>创建时间</th></tr></thead><tbody>';
+          themes.forEach(theme => {
+            html += `<tr>
+              <td>${theme.id}</td>
+              <td>${theme.name}</td>
+              <td>${new Date(theme.created_at).toLocaleString('zh-CN')}</td>
+            </tr>`;
+          });
+          html += '</tbody></table>';
+        } else {
+          html += '<div class="error">⚠️ 未找到任何主题数据</div>';
+        }
+
+        // 笔记统计
+        html += `
+          <h3>📝 笔记统计</h3>
+          <p><strong>笔记总数:</strong> ${notes.length}</p>
+        `;
+
+        if (notes.length > 0) {
+          // 按主题分组
+          const notesByTheme = {};
+          notes.forEach(note => {
+            if (!notesByTheme[note.theme_id]) {
+              notesByTheme[note.theme_id] = [];
+            }
+            notesByTheme[note.theme_id].push(note);
+          });
+
+          html += '<table class="data-table"><thead><tr><th>主题ID</th><th>笔记标题</th><th>字数</th><th>更新时间</th></tr></thead><tbody>';
+          notes.slice(0, 20).forEach(note => {
+            const contentLength = note.content ? note.content.replace(/<[^>]*>/g, '').length : 0;
+            html += `<tr>
+              <td>${note.theme_id}</td>
+              <td>${note.title || '无标题'}</td>
+              <td>${contentLength} 字</td>
+              <td>${new Date(note.updated_at).toLocaleString('zh-CN')}</td>
+            </tr>`;
+          });
+          html += '</tbody></table>';
+
+          if (notes.length > 20) {
+            html += `<p style="color: #6f6b66;">（仅显示前20条，共${notes.length}条笔记）</p>`;
+          }
+        } else {
+          html += '<div class="error">⚠️ 未找到任何笔记数据</div>';
+        }
+
+        // 附件统计
+        html += `
+          <h3>📎 附件统计</h3>
+          <p><strong>附件总数:</strong> ${attachments.length}</p>
+        `;
+
+        // 存储原始数据供导出
+        window.exportDataCache = {
+          themes,
+          notes,
+          attachments,
+          timestamp: new Date().toISOString()
+        };
+
+        resultsDiv.innerHTML = html;
+
+      } catch (error) {
+        console.error('检查数据失败:', error);
+        resultsDiv.innerHTML = `<div class="error"><strong>❌ 检查失败</strong><br>${error.message}</div>`;
+      }
+    }
+
+    function exportData() {
+      if (!window.exportDataCache) {
+        alert('请先点击"检查数据"按钮');
+        return;
+      }
+
+      const dataStr = JSON.stringify(window.exportDataCache, null, 2);
+      const dataBlob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `lemon-backup-${Date.now()}.json`;
+      link.click();
+
+      alert('数据已导出！文件已保存到下载文件夹。');
+    }
+
+    function clearResults() {
+      document.getElementById('results').innerHTML = '';
+      window.exportDataCache = null;
+    }
+
+    // 页面加载时自动检查
+    window.addEventListener('load', () => {
+      setTimeout(checkData, 500);
+    });
+  </script>
+</body>
+</html>

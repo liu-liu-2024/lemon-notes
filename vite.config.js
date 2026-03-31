@@ -16,7 +16,8 @@ export default defineConfig({
     },
   },
   server: {
-    port: 3000,
-    strictPort: true, // 如果端口被占用，报错而不是尝试其他端口
+    port: 3000, // 使用3000端口以访问原有数据
+    strictPort: false, // 如果端口被占用，自动尝试其他端口
+    open: false, // 关闭自动打开浏览器（Electron 应用会自动加载）
   },
 });

@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 };
 
 // 请求超时配置（毫秒）
-const REQUEST_TIMEOUT = 120000;
+const REQUEST_TIMEOUT = 300000;
 
 // 请求限流配置
 const rateLimiter = {
@@ -65,7 +65,7 @@ function sanitizeInput(input) {
  * 调用 OpenAI 兼容的 API
  * 支持 OpenAI 及所有使用 OpenAI 格式的提供商
  */
-async function callOpenAICompatible(apiKey, model, prompt, systemPrompt = '', endpoint = null, messages = null) {
+async function callOpenAICompatible(apiKey, model, prompt, systemPrompt = '', endpoint = null, messages = null, maxTokens = 8192) {
   try {
     // 使用自定义端点或默认 OpenAI 端点
     let apiEndpoint = endpoint || API_ENDPOINTS.openai;
@@ -102,8 +102,8 @@ async function callOpenAICompatible(apiKey, model, prompt, systemPrompt = '', en
     // 其他 OpenAI 兼容提供商通常使用 max_tokens
     const isOpenAIOfficial = apiEndpoint.includes('api.openai.com');
     const tokenLimitParam = isOpenAIOfficial
-      ? { max_completion_tokens: 8000 }
-      : { max_tokens: 8000 };
+      ? { max_completion_tokens: maxTokens }
+      : { max_tokens: maxTokens };
 
     console.log('[AI Debug] Using token limit param:', Object.keys(tokenLimitParam)[0]);
 
@@ -167,7 +167,7 @@ async function callOpenAICompatible(apiKey, model, prompt, systemPrompt = '', en
 /**
  * 调用 Anthropic Claude API
  */
-async function callAnthropic(apiKey, model, prompt, systemPrompt = '', messages = null) {
+async function callAnthropic(apiKey, model, prompt, systemPrompt = '', messages = null, maxTokens = 8192) {
   try {
     // 如果提供了 messages 数组（对话历史），使用它；否则使用单次对话格式
     let messageArray;
@@ -180,13 +180,13 @@ async function callAnthropic(apiKey, model, prompt, systemPrompt = '', messages 
     }
 
     console.log('[AI Debug] callAnthropic - model:', model);
-    console.log('[AI Debug] messages count:', messageArray.length, 'max_tokens: 8000');
+    console.log('[AI Debug] messages count:', messageArray.length, 'max_tokens:', maxTokens);
 
     const response = await axios.post(
       API_ENDPOINTS.anthropic,
       {
         model: model || 'claude-3-sonnet-20240229',
-        max_tokens: 8000,
+        max_tokens: maxTokens,
         messages: messageArray,
         ...(systemPrompt && { system: systemPrompt }),
       },
@@ -225,6 +225,136 @@ async function callAnthropic(apiKey, model, prompt, systemPrompt = '', messages 
       error: error.response?.data?.error?.message || error.message,
     };
   }
+}
+
+/**
+ * 将参考图注入到消息数组的最后一条用户消息中（OpenAI vision 格式）
+ * content 变为数组：[image_url, ..., { type: 'text', text: '...' }]
+ */
+function injectImagesOpenAI(messages, images) {
+  let lastUserIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') { lastUserIdx = i; break; }
+  }
+  if (lastUserIdx === -1) return messages;
+
+  const msg = messages[lastUserIdx];
+  const textContent = typeof msg.content === 'string'
+    ? msg.content
+    : (Array.isArray(msg.content)
+        ? msg.content.filter(p => p.type === 'text').map(p => p.text).join('')
+        : '');
+
+  const newContent = [
+    ...images.map(img => ({ type: 'image_url', image_url: { url: img } })),
+    { type: 'text', text: textContent },
+  ];
+
+  return [
+    ...messages.slice(0, lastUserIdx),
+    { ...msg, content: newContent },
+    ...messages.slice(lastUserIdx + 1),
+  ];
+}
+
+/**
+ * 将参考图注入到消息数组的最后一条用户消息中（Anthropic vision 格式）
+ * content 变为数组：[{ type: 'image', source: {...} }, ..., { type: 'text', text: '...' }]
+ */
+function injectImagesAnthropic(messages, images) {
+  let lastUserIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') { lastUserIdx = i; break; }
+  }
+  if (lastUserIdx === -1) return messages;
+
+  const msg = messages[lastUserIdx];
+  const textContent = typeof msg.content === 'string'
+    ? msg.content
+    : (Array.isArray(msg.content)
+        ? msg.content.filter(p => p.type === 'text').map(p => p.text).join('')
+        : '');
+
+  const newContent = [
+    ...images.map(img => {
+      const base64Data = img.replace(/^data:[^;]+;base64,/, '');
+      const mediaType = img.match(/^data:([^;]+);/)?.[1] || 'image/png';
+      return { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64Data } };
+    }),
+    { type: 'text', text: textContent },
+  ];
+
+  return [
+    ...messages.slice(0, lastUserIdx),
+    { ...msg, content: newContent },
+    ...messages.slice(lastUserIdx + 1),
+  ];
+}
+
+/**
+ * 估算消息列表的 token 数量（粗略：中文约 1.5 字符/token，英文约 4 字符/token，取 3.5 平均）
+ */
+function estimateTokens(messages, systemPrompt = '') {
+  let totalChars = systemPrompt.length;
+  for (const msg of messages) {
+    const content = typeof msg.content === 'string'
+      ? msg.content
+      : JSON.stringify(msg.content);
+    totalChars += content.length + 20; // 每条消息约 20 字符 overhead
+  }
+  return Math.ceil(totalChars / 3.5);
+}
+
+/**
+ * 当上下文过长时，对早期历史记录进行 AI 摘要压缩
+ * 保留最近 KEEP_RECENT 条消息，对更早的消息调用 AI 生成摘要
+ */
+async function compressHistory(apiKey, model, provider, apiEndpoint, messages) {
+  const KEEP_RECENT = 6;
+  if (messages.length <= KEEP_RECENT) return messages;
+
+  const oldMessages = messages.slice(0, messages.length - KEEP_RECENT);
+  const recentMessages = messages.slice(messages.length - KEEP_RECENT);
+
+  // 构建摘要请求文本（截断过长内容避免摘要请求本身超长）
+  const historyText = oldMessages.map(m => {
+    const role = m.role === 'user' ? '用户' : 'AI';
+    const content = typeof m.content === 'string'
+      ? m.content.substring(0, 800)
+      : '[多媒体内容]';
+    return `${role}: ${content}`;
+  }).join('\n\n');
+
+  const summaryPromptMessages = [
+    {
+      role: 'user',
+      content: `请用简洁的中文总结以下对话历史，保留所有关键信息、重要决策和结论：\n\n${historyText}`,
+    },
+  ];
+
+  let summaryContent;
+  try {
+    const providerLower = provider.toLowerCase();
+    let summaryResult;
+    if (providerLower === 'anthropic') {
+      summaryResult = await callAnthropic(apiKey, model, '', '你是一个专业的对话摘要助手。', summaryPromptMessages);
+    } else {
+      summaryResult = await callOpenAICompatible(apiKey, model, '', '你是一个专业的对话摘要助手。', apiEndpoint, summaryPromptMessages);
+    }
+    summaryContent = summaryResult.success
+      ? summaryResult.content
+      : '[早期对话历史因上下文长度限制已自动压缩]';
+  } catch (e) {
+    summaryContent = '[早期对话历史因上下文长度限制已自动压缩]';
+  }
+
+  console.log('[AI Debug] History compressed:', oldMessages.length, 'messages → 2 (summary pair)');
+
+  return [
+    { role: 'user', content: `[以下是之前对话的摘要]\n${summaryContent}` },
+    { role: 'assistant', content: '好的，我已了解之前的对话内容，请继续。' },
+    ...recentMessages,
+  ];
 }
 
 /**
@@ -392,7 +522,7 @@ function parseImageResponse(content) {
  * 主要的 AI 生成函数
  */
 async function generateText(params) {
-  const { provider, model, apiKey, prompt, systemPrompt, action, apiEndpoint, modelType, referenceImage } = params;
+  const { provider, model, apiKey, prompt, systemPrompt, action, apiEndpoint, modelType, referenceImage, referenceImages, maxTokens } = params;
   let messages = params.messages;
 
   // 检查限流
@@ -481,15 +611,39 @@ async function generateText(params) {
     return await callImageGeneration(apiKey, model, imagePrompt, apiEndpoint, referenceImage || null);
   }
 
+  // 对话模型：将参考图注入到最后一条用户消息
+  const allReferenceImages = [];
+  if (referenceImage) allReferenceImages.push(referenceImage);
+  if (referenceImages && Array.isArray(referenceImages)) {
+    referenceImages.forEach(img => { if (!allReferenceImages.includes(img)) allReferenceImages.push(img); });
+  }
+
+  if (allReferenceImages.length > 0 && messages && messages.length > 0) {
+    console.log('[AI Debug] Injecting', allReferenceImages.length, 'reference image(s) into messages');
+    if (providerLower === 'anthropic') {
+      messages = injectImagesAnthropic(messages, allReferenceImages);
+    } else {
+      messages = injectImagesOpenAI(messages, allReferenceImages);
+    }
+  }
+
+  // 检查上下文长度，超过阈值时压缩历史记录
+  // 80000 token 阈值：为 128k 上下文模型留出足够的输出空间
+  const CONTEXT_TOKEN_LIMIT = 80000;
+  if (messages && messages.length > 2 && estimateTokens(messages, finalSystemPrompt) > CONTEXT_TOKEN_LIMIT) {
+    console.log('[AI Debug] Context exceeds limit, compressing history...');
+    messages = await compressHistory(apiKey, model, provider, apiEndpoint, messages);
+  }
+
   // Anthropic 使用特殊的 API 格式
   if (providerLower === 'anthropic') {
-    return await callAnthropic(apiKey, model, cleanPrompt, finalSystemPrompt, messages);
+    return await callAnthropic(apiKey, model, cleanPrompt, finalSystemPrompt, messages, maxTokens);
   }
 
   // 其他所有提供商都使用 OpenAI 兼容格式
   // 包括: openai, google, mistral, groq, cohere, deepseek, moonshot, zhipu, qwen,
   //       ollama, lmstudio, openrouter, siliconflow, packycode, custom 等
-  return await callOpenAICompatible(apiKey, model, cleanPrompt, finalSystemPrompt, apiEndpoint, messages);
+  return await callOpenAICompatible(apiKey, model, cleanPrompt, finalSystemPrompt, apiEndpoint, messages, maxTokens);
 }
 
 module.exports = {

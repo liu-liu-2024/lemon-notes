@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { aiModelService, apiKeyService } from '../services/dataService';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { aiModelService, apiKeyService, aiConversationService } from '../services/dataService';
 
 /**
  * 共享 AI 对话逻辑 Hook
@@ -49,6 +49,7 @@ export function useAIConversation({
 
   const messagesEndRef = useRef(null);
   const selectedModelIdRef = useRef(initialModel?.id || null);
+  const modelsRef = useRef([]);
   const referenceImageInputRef = useRef(null);
   const modelSelectorRef = useRef(null);
 
@@ -71,20 +72,34 @@ export function useAIConversation({
     }
   }, [showModelSelector]);
 
-  // 切换到非图片模型时清除参考图
+  // 切换笔记时：恢复该笔记的对话历史和上次使用的模型
   useEffect(() => {
-    if (selectedModel?.model_type !== 'image') {
+    if (!currentNoteId) return;
+
+    const restore = async () => {
+      const saved = await aiConversationService.load(currentNoteId);
+
+      setMessages(saved?.messages || []);
+      setErrorMsg(null);
+      setLastFailedText(null);
+      setIsTruncated(false);
+      setSelectedAttachments([]);
+      setShowAttachmentImageList(false);
       setReferenceImages([]);
       setReferenceImageIds([]);
-    }
-  }, [selectedModel?.model_type]);
 
-  // 切换笔记时清空选中的附件和参考图
-  useEffect(() => {
-    setSelectedAttachments([]);
-    setShowAttachmentImageList(false);
-    setReferenceImages([]);
-    setReferenceImageIds([]);
+      if (saved?.modelId) {
+        // 更新 ref，loadModels 竞态时也能使用正确的模型 ID
+        selectedModelIdRef.current = saved.modelId;
+        // 若模型列表已加载，直接切换；否则 loadModels 会通过 ref 选中
+        if (modelsRef.current.length > 0) {
+          const model = modelsRef.current.find((m) => m.id === saved.modelId);
+          if (model) setSelectedModel(model);
+        }
+      }
+    };
+
+    restore();
   }, [currentNoteId]);
 
   // isVisible 或 modelsVersion 变化时重新加载模型
@@ -132,6 +147,7 @@ export function useAIConversation({
     const allModels = await aiModelService.getAll();
     const enabledModels = allModels.filter((m) => m.is_enabled);
     setModels(enabledModels);
+    modelsRef.current = enabledModels;
 
     if (enabledModels.length === 0) return;
 
@@ -202,16 +218,11 @@ export function useAIConversation({
     apiKey: null, // 调用时填充
     apiEndpoint: selectedModel.api_endpoint,
     modelType: selectedModel.model_type,
+    maxTokens: selectedModel.max_tokens || 8192,
     messages: msgHistory,
     systemPrompt,
-    referenceImage:
-      selectedModel.model_type === 'image' && referenceImages.length > 0
-        ? referenceImages[0]
-        : undefined,
-    referenceImages:
-      selectedModel.model_type === 'image' && referenceImages.length > 1
-        ? referenceImages
-        : undefined,
+    referenceImage: referenceImages.length > 0 ? referenceImages[0] : undefined,
+    referenceImages: referenceImages.length > 1 ? referenceImages : undefined,
   });
 
   const buildSystemPrompt = () => {
@@ -220,6 +231,20 @@ export function useAIConversation({
     }
     return '';
   };
+
+  // ── 持久化对话状态 ───────────────────────────────────────────
+  // sentImages 是显示用的 base64 快照，体积较大且重新加载后无法还原附件对应关系，不持久化
+  const saveConversation = useCallback(
+    (msgs, modelId) => {
+      if (!currentNoteId) return;
+      const stripped = msgs.map(({ sentImages: _si, ...msg }) => msg);
+      aiConversationService.save(currentNoteId, {
+        modelId: modelId ?? selectedModelIdRef.current,
+        messages: stripped,
+      });
+    },
+    [currentNoteId]
+  );
 
   // ── 自动生成（由选中文本触发）──────────────────────────────
   const handleAutoGenerate = async (text) => {
@@ -239,22 +264,34 @@ export function useAIConversation({
         return;
       }
 
-      let userMessage = { role: 'user', content: text.trim() };
+      const sentImagesSnapshot =
+        referenceImages.length > 0 ? [...referenceImages] : undefined;
+      let userMessage = {
+        role: 'user',
+        content: text.trim(),
+        ...(sentImagesSnapshot && { sentImages: sentImagesSnapshot }),
+      };
       if (selectedAttachments.length > 0) {
         setIsLoadingAttachments(true);
         try {
-          const selected = (attachments || []).filter((a) =>
-            selectedAttachments.includes(a.id)
+          // 图片附件已通过 referenceImages 发送，这里只处理非图片附件
+          const selected = (attachments || []).filter(
+            (a) =>
+              selectedAttachments.includes(a.id) &&
+              !referenceImageIds.includes(a.id)
           );
-          const contents = await Promise.all(
-            selected.map((att) => readAttachmentContent(att))
-          );
-          userMessage = {
-            role: 'user',
-            content: `=== 附件内容 ===\n${contents.join('\n\n')}\n\n${text.trim()}`,
-            displayContent: text.trim(),
-            attachmentNames: selected.map((a) => a.file_name),
-          };
+          if (selected.length > 0) {
+            const contents = await Promise.all(
+              selected.map((att) => readAttachmentContent(att))
+            );
+            userMessage = {
+              role: 'user',
+              content: `=== 附件内容 ===\n${contents.join('\n\n')}\n\n${text.trim()}`,
+              displayContent: text.trim(),
+              attachmentNames: selected.map((a) => a.file_name),
+              ...(sentImagesSnapshot && { sentImages: sentImagesSnapshot }),
+            };
+          }
         } catch (err) {
           console.error('读取附件失败:', err);
           setErrorMsg('读取附件内容失败，请重试');
@@ -279,12 +316,16 @@ export function useAIConversation({
           content: result.content,
           type: result.type === 'image' ? 'image' : 'text',
         };
-        setMessages([userMessage, assistantMessage]);
+        const finalMsgs = [userMessage, assistantMessage];
+        setMessages(finalMsgs);
+        saveConversation(finalMsgs);
         if (result.finishReason === 'length') setIsTruncated(true);
       } else {
         setErrorMsg(`生成失败: ${result.error}`);
         setLastFailedText(text);
-        setMessages([userMessage]);
+        const failMsgs = [userMessage];
+        setMessages(failMsgs);
+        saveConversation(failMsgs);
       }
     } catch (error) {
       console.error('Generation error:', error);
@@ -307,7 +348,13 @@ export function useAIConversation({
     const inputContent = inputText.trim();
     const prevMessages = messages;
 
-    const cleanUserMessage = { role: 'user', content: inputContent };
+    const sentImagesSnapshot =
+      referenceImages.length > 0 ? [...referenceImages] : undefined;
+    const cleanUserMessage = {
+      role: 'user',
+      content: inputContent,
+      ...(sentImagesSnapshot && { sentImages: sentImagesSnapshot }),
+    };
     setMessages([...prevMessages, cleanUserMessage]);
     setInputText('');
     setIsGenerating(true);
@@ -327,19 +374,25 @@ export function useAIConversation({
       if (selectedAttachments.length > 0) {
         setIsLoadingAttachments(true);
         try {
-          const selected = (attachments || []).filter((a) =>
-            selectedAttachments.includes(a.id)
+          // 图片附件已通过 referenceImages 发送，这里只处理非图片附件
+          const selected = (attachments || []).filter(
+            (a) =>
+              selectedAttachments.includes(a.id) &&
+              !referenceImageIds.includes(a.id)
           );
-          const contents = await Promise.all(
-            selected.map((att) => readAttachmentContent(att))
-          );
-          userMessage = {
-            role: 'user',
-            content: `=== 附件内容 ===\n${contents.join('\n\n')}\n\n${inputContent}`,
-            displayContent: inputContent,
-            attachmentNames: selected.map((a) => a.file_name),
-          };
-          setMessages([...prevMessages, userMessage]);
+          if (selected.length > 0) {
+            const contents = await Promise.all(
+              selected.map((att) => readAttachmentContent(att))
+            );
+            userMessage = {
+              role: 'user',
+              content: `=== 附件内容 ===\n${contents.join('\n\n')}\n\n${inputContent}`,
+              displayContent: inputContent,
+              attachmentNames: selected.map((a) => a.file_name),
+              ...(sentImagesSnapshot && { sentImages: sentImagesSnapshot }),
+            };
+            setMessages([...prevMessages, userMessage]);
+          }
         } catch (err) {
           console.error('读取附件失败:', err);
           setErrorMsg('读取附件内容失败，请重试');
@@ -364,11 +417,14 @@ export function useAIConversation({
           content: result.content,
           type: result.type === 'image' ? 'image' : 'text',
         };
-        setMessages([...newMessages, assistantMessage]);
+        const finalMsgs = [...newMessages, assistantMessage];
+        setMessages(finalMsgs);
+        saveConversation(finalMsgs);
         if (result.finishReason === 'length') setIsTruncated(true);
       } else {
         setErrorMsg(`生成失败: ${result.error}`);
         setMessages(prevMessages);
+        saveConversation(prevMessages);
       }
     } catch (error) {
       console.error('Generation error:', error);
@@ -409,7 +465,9 @@ export function useAIConversation({
           content: result.content,
           type: result.type === 'image' ? 'image' : 'text',
         };
-        setMessages([...newMessages, assistantMessage]);
+        const finalMsgs = [...newMessages, assistantMessage];
+        setMessages(finalMsgs);
+        saveConversation(finalMsgs);
         if (result.finishReason === 'length') setIsTruncated(true);
       } else {
         setErrorMsg(`生成失败: ${result.error}`);
@@ -438,6 +496,7 @@ export function useAIConversation({
       setMessages([]);
       setErrorMsg(null);
       setLastFailedText(null);
+      saveConversation([]);
     }
   };
 
@@ -446,14 +505,15 @@ export function useAIConversation({
     setSelectedModel(model);
     selectedModelIdRef.current = model?.id || null;
     setShowModelSelector(false);
+    saveConversation(messages, model?.id);
   };
 
   // ── 附件选中切换 ──────────────────────────────────────────────
-  // 接受完整 attachment 对象；图片模型+图片文件 → 参考图，其余 → 文本附件上下文
+  // 接受完整 attachment 对象；图片文件 → 参考图（所有模型），其余 → 文本附件上下文
   const handleAttachmentToggle = async (attachment) => {
     const isImage =
       attachment.file_type && attachment.file_type.startsWith('image/');
-    const useAsReference = isImage && selectedModel?.model_type === 'image';
+    const useAsReference = isImage;
 
     if (useAsReference) {
       if (referenceImageIds.includes(attachment.id)) {

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Citrus, Folder, FolderOpen, Edit3, Trash2, Plus, Check, X, ChevronRight, ChevronDown } from 'lucide-react';
 import './Sidebar.css';
 
 function Sidebar({
@@ -20,6 +21,8 @@ function Sidebar({
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState('');
   const [expandedThemeId, setExpandedThemeId] = useState(null);
+  const isComposingNewRef = useRef(false);
+  const isComposingEditRef = useRef(false);
 
   // 当选中主题变化时，自动展开对应主题
   useEffect(() => {
@@ -83,15 +86,23 @@ function Sidebar({
   return (
     <div className="sidebar" style={style}>
       <div className="sidebar-header">
-        <h2>🍋 柠檬</h2>
+        <div className="sidebar-brand">
+          <Citrus className="brand-icon" size={24} strokeWidth={2.5} />
+          <h2>柠檬</h2>
+        </div>
       </div>
 
       <div className="sidebar-actions">
-        <button className="btn-new" onClick={() => {
-          console.log('点击了新建主题按钮');
-          setIsCreating(true);
-        }}>
-          + 新建主题
+        <button
+          className="btn-new"
+          onClick={() => {
+            console.log('点击了新建主题按钮');
+            setIsCreating(true);
+          }}
+          aria-label="新建主题"
+        >
+          <Plus size={16} strokeWidth={2.5} />
+          <span>新建主题</span>
         </button>
       </div>
 
@@ -102,19 +113,29 @@ function Sidebar({
             className="theme-input"
             placeholder="主题名称"
             value={newThemeName}
-            onChange={(e) => setNewThemeName(e.target.value)}
+            onChange={(e) => {
+              if (!isComposingNewRef.current) setNewThemeName(e.target.value);
+            }}
+            onCompositionStart={() => { isComposingNewRef.current = true; }}
+            onCompositionEnd={(e) => {
+              isComposingNewRef.current = false;
+              setNewThemeName(e.target.value);
+            }}
             onKeyPress={(e) => e.key === 'Enter' && handleCreate()}
             autoFocus
           />
           <div className="theme-input-actions">
-            <button onClick={handleCreate}>✓</button>
+            <button onClick={handleCreate} aria-label="确认创建">
+              <Check size={16} strokeWidth={2.5} />
+            </button>
             <button
               onClick={() => {
                 setIsCreating(false);
                 setNewThemeName('');
               }}
+              aria-label="取消"
             >
-              ✕
+              <X size={16} strokeWidth={2.5} />
             </button>
           </div>
         </div>
@@ -135,11 +156,14 @@ function Sidebar({
                       className="theme-input"
                       value={editingName}
                       onChange={(e) => {
-                        console.log('输入框内容变化:', e.target.value);
+                        if (!isComposingEditRef.current) setEditingName(e.target.value);
+                      }}
+                      onCompositionStart={() => { isComposingEditRef.current = true; }}
+                      onCompositionEnd={(e) => {
+                        isComposingEditRef.current = false;
                         setEditingName(e.target.value);
                       }}
                       onKeyPress={(e) => {
-                        console.log('按键:', e.key);
                         if (e.key === 'Enter') {
                           handleUpdate(theme.id);
                         }
@@ -148,18 +172,24 @@ function Sidebar({
                       placeholder="输入主题名称"
                     />
                     <div className="theme-input-actions">
-                      <button onClick={() => {
-                        console.log('点击确认按钮');
-                        handleUpdate(theme.id);
-                      }}>✓</button>
+                      <button
+                        onClick={() => {
+                          console.log('点击确认按钮');
+                          handleUpdate(theme.id);
+                        }}
+                        aria-label="确认修改"
+                      >
+                        <Check size={16} strokeWidth={2.5} />
+                      </button>
                       <button
                         onClick={() => {
                           console.log('点击取消按钮');
                           setEditingId(null);
                           setEditingName('');
                         }}
+                        aria-label="取消修改"
                       >
-                        ✕
+                        <X size={16} strokeWidth={2.5} />
                       </button>
                     </div>
                   </div>
@@ -169,14 +199,24 @@ function Sidebar({
                       className="btn-expand"
                       onClick={() => handleToggleExpand(theme)}
                       title={isExpanded(theme.id) ? '收起' : '展开'}
+                      aria-label={isExpanded(theme.id) ? '收起主题' : '展开主题'}
+                      aria-expanded={isExpanded(theme.id)}
                     >
-                      {isExpanded(theme.id) ? '▼' : '▶'}
+                      {isExpanded(theme.id) ? (
+                        <ChevronDown size={16} strokeWidth={2.5} />
+                      ) : (
+                        <ChevronRight size={16} strokeWidth={2.5} />
+                      )}
                     </button>
                     <div
                       className="theme-content"
                       onClick={() => handleToggleExpand(theme)}
                     >
-                      <span className="theme-icon">📁</span>
+                      {isExpanded(theme.id) ? (
+                        <FolderOpen className="theme-icon" size={18} strokeWidth={2} />
+                      ) : (
+                        <Folder className="theme-icon" size={18} strokeWidth={2} />
+                      )}
                       <span className="theme-name">{theme.name}</span>
                     </div>
                     <div className="theme-actions">
@@ -187,12 +227,13 @@ function Sidebar({
                           e.stopPropagation();
                           startEdit(theme);
                         }}
-                        title="编辑"
+                        title="编辑主题"
+                        aria-label="编辑主题"
                       >
-                        ✏️
+                        <Edit3 size={14} strokeWidth={2} />
                       </button>
                       <button
-                        className="btn-icon"
+                        className="btn-icon btn-icon-danger"
                         onClick={(e) => {
                           console.log('🔴 点击了删除按钮', theme);
                           e.stopPropagation();
@@ -202,9 +243,10 @@ function Sidebar({
                             onThemeDelete(theme.id);
                           }
                         }}
-                        title="删除"
+                        title="删除主题"
+                        aria-label="删除主题"
                       >
-                        🗑️
+                        <Trash2 size={14} strokeWidth={2} />
                       </button>
                     </div>
                   </>
@@ -240,8 +282,9 @@ function Sidebar({
                                   }
                                 }}
                                 title="删除笔记"
+                                aria-label="删除笔记"
                               >
-                                🗑️
+                                <Trash2 size={14} strokeWidth={2} />
                               </button>
                             </div>
                             <div className="sidebar-note-meta">
@@ -256,8 +299,10 @@ function Sidebar({
                         className="btn-new-note"
                         onClick={onNoteCreate}
                         title="新建笔记"
+                        aria-label="新建笔记"
                       >
-                        + 新建笔记
+                        <Plus size={14} strokeWidth={2.5} />
+                        <span>新建笔记</span>
                       </button>
                     </div>
                   </div>

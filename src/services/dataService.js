@@ -26,6 +26,11 @@ const attachmentStore = localforage.createInstance({
   storeName: 'attachments',
 });
 
+const aiConversationStore = localforage.createInstance({
+  name: 'lemon',
+  storeName: 'ai_conversations',
+});
+
 // 主题服务
 export const themeService = {
   async create(name) {
@@ -314,5 +319,23 @@ export const attachmentService = {
     const attachments = await this.getAll();
     const filtered = attachments.filter((a) => a.note_id !== noteId);
     await attachmentStore.setItem('all', filtered);
+  },
+};
+
+// AI 对话持久化服务（按笔记 ID 存储对话历史和上次使用的模型）
+export const aiConversationService = {
+  async save(noteId, data) {
+    await aiConversationStore.setItem(String(noteId), {
+      ...data,
+      updatedAt: new Date().toISOString(),
+    });
+  },
+
+  async load(noteId) {
+    return await aiConversationStore.getItem(String(noteId));
+  },
+
+  async delete(noteId) {
+    await aiConversationStore.removeItem(String(noteId));
   },
 };

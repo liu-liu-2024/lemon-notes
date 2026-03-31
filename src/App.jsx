@@ -1,5 +1,6 @@
 /* eslint-env browser */
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Globe, Settings } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import NoteEditor from './components/NoteEditor';
 import AIPanel from './components/AIPanel';
@@ -62,9 +63,9 @@ function App() {
   const [aiPanelWidth, setAiPanelWidth] = useState(() => {
     try {
       const saved = localStorage.getItem('柠檬_aiPanelWidth');
-      return saved ? parseInt(saved) : 400;
+      return saved ? parseInt(saved) : 350;
     } catch {
-      return 400;
+      return 350;
     }
   });
 
@@ -604,15 +605,19 @@ function App() {
           className="btn-model-manager"
           onClick={() => setShowWebCrawlDialog(true)}
           title="从网页抓取内容并创建笔记"
+          aria-label="网页抓取"
         >
-          🌐 网页抓取
+          <Globe size={16} strokeWidth={2} />
+          <span>网页抓取</span>
         </button>
         <button
           className="btn-model-manager"
           onClick={() => setShowModelManager(true)}
           title="AI 模型管理"
+          aria-label="AI 模型管理"
         >
-          ⚙️ AI 模型
+          <Settings size={16} strokeWidth={2} />
+          <span>AI 模型</span>
         </button>
       </div>
 

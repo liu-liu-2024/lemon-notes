@@ -1,9 +1,36 @@
 import React, {
   useEffect,
   useState,
+  useRef,
   forwardRef,
   useImperativeHandle,
 } from 'react';
+import {
+  Sparkles,
+  Bold,
+  Italic,
+  Strikethrough,
+  Code,
+  Heading1,
+  Heading2,
+  Heading3,
+  Palette,
+  List,
+  ListOrdered,
+  Quote,
+  CodeSquare,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Minus,
+  Image as ImageIcon,
+  Paperclip,
+  Camera,
+  Undo,
+  Redo,
+  ChevronUp,
+  ChevronDown,
+} from 'lucide-react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { ReactRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -37,6 +64,7 @@ const NoteEditor = forwardRef(
     },
     ref
   ) => {
+    const [localTitle, setLocalTitle] = useState(note?.title || '');
     const [showColorPicker, setShowColorPicker] = useState(false);
     const [showHighlightPicker, setShowHighlightPicker] = useState(false);
     const [isToolbarCollapsed, setIsToolbarCollapsed] = useState(() => {
@@ -48,6 +76,7 @@ const NoteEditor = forwardRef(
       }
     });
     const fileInputRef = React.useRef(null);
+    const isComposingRef = useRef(false);
 
     // 使用 ref 保持最新的 note 和 onUpdate 引用，避免 useEditor 闭包中引用过时
     const noteRef = React.useRef(note);
@@ -56,6 +85,11 @@ const NoteEditor = forwardRef(
       noteRef.current = note;
       onUpdateRef.current = onUpdate;
     }, [note, onUpdate]);
+
+    // 切换笔记时同步本地标题，输入时不干扰
+    useEffect(() => {
+      setLocalTitle(note?.title || '');
+    }, [note?.id]);
 
     // 保存工具栏折叠状态
     useEffect(() => {
@@ -186,6 +220,15 @@ const NoteEditor = forwardRef(
     );
 
     const handleTitleChange = (e) => {
+      setLocalTitle(e.target.value); // 始终立即更新显示
+      if (!isComposingRef.current && note && onUpdate) {
+        onUpdate(note.id, { title: e.target.value });
+      }
+    };
+
+    const handleTitleCompositionEnd = (e) => {
+      isComposingRef.current = false;
+      setLocalTitle(e.target.value);
       if (note && onUpdate) {
         onUpdate(note.id, { title: e.target.value });
       }
@@ -261,8 +304,10 @@ const NoteEditor = forwardRef(
           <input
             type="text"
             className="note-title-input"
-            value={note.title || ''}
+            value={localTitle}
             onChange={handleTitleChange}
+            onCompositionStart={() => { isComposingRef.current = true; }}
+            onCompositionEnd={handleTitleCompositionEnd}
             placeholder="无标题"
           />
           {onToggleAIPanel && (
@@ -270,8 +315,10 @@ const NoteEditor = forwardRef(
               className="btn-ai-toggle"
               onClick={onToggleAIPanel}
               title="切换 AI 面板"
+              aria-label="切换 AI 面板"
             >
-              ✨ AI
+              <Sparkles size={16} strokeWidth={2} />
+              <span>AI</span>
             </button>
           )}
         </div>
@@ -282,8 +329,13 @@ const NoteEditor = forwardRef(
               className="toolbar-toggle"
               onClick={() => setIsToolbarCollapsed(!isToolbarCollapsed)}
               title={isToolbarCollapsed ? '展开工具栏' : '收起工具栏'}
+              aria-label={isToolbarCollapsed ? '展开工具栏' : '收起工具栏'}
             >
-              {isToolbarCollapsed ? '▼' : '▲'}
+              {isToolbarCollapsed ? (
+                <ChevronDown size={16} strokeWidth={2} />
+              ) : (
+                <ChevronUp size={16} strokeWidth={2} />
+              )}
             </button>
 
             {!isToolbarCollapsed && (
@@ -292,36 +344,33 @@ const NoteEditor = forwardRef(
               onClick={() => editor.chain().focus().toggleBold().run()}
               className={editor.isActive('bold') ? 'is-active' : ''}
               title="加粗 (Ctrl+B)"
+              aria-label="加粗"
             >
-              <strong>B</strong>
+              <Bold size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().toggleItalic().run()}
               className={editor.isActive('italic') ? 'is-active' : ''}
               title="斜体 (Ctrl+I)"
+              aria-label="斜体"
             >
-              <em>I</em>
-            </button>
-            <button
-              onClick={() => editor.chain().focus().toggleUnderline().run()}
-              className={editor.isActive('underline') ? 'is-active' : ''}
-              title="下划线 (Ctrl+U)"
-            >
-              <u>U</u>
+              <Italic size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().toggleStrike().run()}
               className={editor.isActive('strike') ? 'is-active' : ''}
               title="删除线"
+              aria-label="删除线"
             >
-              <s>S</s>
+              <Strikethrough size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().toggleCode().run()}
               className={editor.isActive('code') ? 'is-active' : ''}
               title="行内代码"
+              aria-label="行内代码"
             >
-              {'</>'}
+              <Code size={16} strokeWidth={2.5} />
             </button>
 
             <div className="toolbar-divider"></div>
@@ -334,8 +383,9 @@ const NoteEditor = forwardRef(
                 editor.isActive('heading', { level: 1 }) ? 'is-active' : ''
               }
               title="标题 1"
+              aria-label="标题 1"
             >
-              H1
+              <Heading1 size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() =>
@@ -345,8 +395,9 @@ const NoteEditor = forwardRef(
                 editor.isActive('heading', { level: 2 }) ? 'is-active' : ''
               }
               title="标题 2"
+              aria-label="标题 2"
             >
-              H2
+              <Heading2 size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() =>
@@ -356,8 +407,9 @@ const NoteEditor = forwardRef(
                 editor.isActive('heading', { level: 3 }) ? 'is-active' : ''
               }
               title="标题 3"
+              aria-label="标题 3"
             >
-              H3
+              <Heading3 size={16} strokeWidth={2.5} />
             </button>
 
             <div className="toolbar-divider"></div>
@@ -367,8 +419,9 @@ const NoteEditor = forwardRef(
                 onClick={() => setShowHighlightPicker(!showHighlightPicker)}
                 className={editor.isActive('highlight') ? 'is-active' : ''}
                 title="高亮背景色"
+                aria-label="高亮背景色"
               >
-                🎨
+                <Palette size={16} strokeWidth={2.5} />
               </button>
               {showHighlightPicker && (
                 <div className="color-picker-dropdown">
@@ -446,29 +499,33 @@ const NoteEditor = forwardRef(
               onClick={() => editor.chain().focus().toggleBulletList().run()}
               className={editor.isActive('bulletList') ? 'is-active' : ''}
               title="无序列表"
+              aria-label="无序列表"
             >
-              •
+              <List size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().toggleOrderedList().run()}
               className={editor.isActive('orderedList') ? 'is-active' : ''}
               title="有序列表"
+              aria-label="有序列表"
             >
-              1.
+              <ListOrdered size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().toggleBlockquote().run()}
               className={editor.isActive('blockquote') ? 'is-active' : ''}
               title="引用"
+              aria-label="引用"
             >
-              "
+              <Quote size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().toggleCodeBlock().run()}
               className={editor.isActive('codeBlock') ? 'is-active' : ''}
               title="代码块"
+              aria-label="代码块"
             >
-              {'{ }'}
+              <CodeSquare size={16} strokeWidth={2.5} />
             </button>
 
             <div className="toolbar-divider"></div>
@@ -479,8 +536,9 @@ const NoteEditor = forwardRef(
                 editor.isActive({ textAlign: 'left' }) ? 'is-active' : ''
               }
               title="左对齐"
+              aria-label="左对齐"
             >
-              ⬅
+              <AlignLeft size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() =>
@@ -490,8 +548,9 @@ const NoteEditor = forwardRef(
                 editor.isActive({ textAlign: 'center' }) ? 'is-active' : ''
               }
               title="居中"
+              aria-label="居中对齐"
             >
-              ↔
+              <AlignCenter size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().setTextAlign('right').run()}
@@ -499,8 +558,9 @@ const NoteEditor = forwardRef(
                 editor.isActive({ textAlign: 'right' }) ? 'is-active' : ''
               }
               title="右对齐"
+              aria-label="右对齐"
             >
-              ➡
+              <AlignRight size={16} strokeWidth={2.5} />
             </button>
 
             <div className="toolbar-divider"></div>
@@ -508,42 +568,47 @@ const NoteEditor = forwardRef(
             <button
               onClick={() => editor.chain().focus().setHorizontalRule().run()}
               title="分隔线"
+              aria-label="插入分隔线"
             >
-              ―
+              <Minus size={16} strokeWidth={2.5} />
             </button>
-            <button onClick={addImage} title="插入图片">
-              🖼️
+            <button onClick={addImage} title="插入图片" aria-label="插入图片">
+              <ImageIcon size={16} strokeWidth={2.5} />
             </button>
             {onAddAttachment && (
-              <button onClick={onAddAttachment} title="添加附件">
-                📎
+              <button onClick={onAddAttachment} title="添加附件" aria-label="添加附件">
+                <Paperclip size={16} strokeWidth={2.5} />
               </button>
             )}
             {onScreenshot && (
-              <button onClick={onScreenshot} title="截图">
-                📷
+              <button onClick={onScreenshot} title="截图" aria-label="截图">
+                <Camera size={16} strokeWidth={2.5} />
               </button>
             )}
             <button
               onClick={handleAIGenerate}
               title="AI 生成 (Ctrl+G)"
               className="btn-ai-generate"
+              aria-label="AI 生成"
             >
-              ✨ AI
+              <Sparkles size={16} strokeWidth={2.5} />
+              <span>AI</span>
             </button>
             <button
               onClick={() => editor.chain().focus().undo().run()}
               disabled={!editor.can().undo()}
               title="撤销 (Ctrl+Z)"
+              aria-label="撤销"
             >
-              ↶
+              <Undo size={16} strokeWidth={2.5} />
             </button>
             <button
               onClick={() => editor.chain().focus().redo().run()}
               disabled={!editor.can().redo()}
               title="重做 (Ctrl+Y)"
+              aria-label="重做"
             >
-              ↷
+              <Redo size={16} strokeWidth={2.5} />
             </button>
               </>
             )}

@@ -319,6 +319,18 @@ function AIConversationCore({
               </div>
             ) : (
               <div className="message-content">
+                {msg.sentImages?.length > 0 && (
+                  <div className="message-sent-images">
+                    {msg.sentImages.map((img, i) => (
+                      <img
+                        key={i}
+                        src={img}
+                        alt={`发送的图片 ${i + 1}`}
+                        className="message-sent-image-thumb"
+                      />
+                    ))}
+                  </div>
+                )}
                 {msg.attachmentNames?.length > 0 && (
                   <div className="message-attachment-tags">
                     {msg.attachmentNames.map((name) => (
@@ -404,28 +416,26 @@ function AIConversationCore({
       <div className="chat-input-area">
         {/* 工具栏 */}
         <div className="input-toolbar">
-          {selectedModel?.model_type === 'image' && (
-            <>
-              <input
-                ref={referenceImageInputRef}
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  handleReferenceImageAdd(file);
-                }}
-              />
-              <button
-                className="btn-reference-image"
-                onClick={() => referenceImageInputRef.current?.click()}
-                title="上传参考图（可选）"
-              >
-                🖼 上传参考图
-              </button>
-            </>
-          )}
+          <>
+            <input
+              ref={referenceImageInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                handleReferenceImageAdd(file);
+              }}
+            />
+            <button
+              className="btn-reference-image"
+              onClick={() => referenceImageInputRef.current?.click()}
+              title="上传参考图（可选）"
+            >
+              🖼 上传参考图
+            </button>
+          </>
 
           {currentNoteId && attachments && attachments.length > 0 && (
             <button
@@ -492,9 +502,7 @@ function AIConversationCore({
                       onChange={() => handleAttachmentToggle(att)}
                       tabIndex={-1}
                     />
-                    {isImage &&
-                    isRefImage &&
-                    selectedModel?.model_type === 'image' ? (
+                    {isImage && isRefImage ? (
                       <img
                         src={`lemon://img/${encodeURIComponent(String(att.note_id || currentNoteId))}/${encodeURIComponent(actualFileName)}`}
                         alt={att.file_name}
@@ -602,8 +610,7 @@ function AIConversationCore({
         )}
 
         {/* 参考图预览 */}
-        {selectedModel?.model_type === 'image' &&
-          referenceImages.length > 0 && (
+        {referenceImages.length > 0 && (
             <div className="reference-images-preview">
               {referenceImages.map((img, index) => (
                 <div key={index} className="reference-image-item">

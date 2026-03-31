@@ -15,6 +15,17 @@ const { pathToFileURL } = require('url');
 const { execFile } = require('child_process');
 const { generateText } = require('./src/services/aiService.cjs');
 
+// Electron Store 数据服务
+const {
+  themeService,
+  noteService,
+  attachmentService,
+  aiModelService,
+  apiKeyService,
+  aiConversationService,
+  dataService,
+} = require('./src/services/dataService.electron');
+
 // 安全配置：禁用不安全的功能
 app.commandLine.appendSwitch('disable-features', 'OutOfBlinkCors');
 
@@ -58,14 +69,17 @@ function createWindow() {
   if (process.env.NODE_ENV === 'development') {
     // 尝试多个端口，直到找到可用的 Vite 服务器
     const tryPorts = async () => {
-      for (let port = 3000; port <= 3020; port++) {
+      // 优先尝试端口 3000（数据存储在此端口）
+      const portsToTry = [3000, 3001, 3002, 5173, 5174, 5175];
+
+      for (const port of portsToTry) {
         const url = `http://localhost:${port}`;
         try {
           await mainWindow.loadURL(url);
           console.log(`✅ Successfully loaded from: ${url}`);
           mainWindow.webContents.openDevTools();
           return;
-        } catch (err) {
+        } catch (_err) {
           console.log(`❌ Port ${port} not available, trying next...`);
         }
       }
@@ -383,7 +397,7 @@ except Exception as e:
               try {
                 const parsed = JSON.parse(stdout);
                 resolve(parsed);
-              } catch (e) {
+              } catch (_e) {
                 console.error(
                   `PDF extract parse failed:`,
                   stdout.substring(0, 500),
@@ -471,7 +485,7 @@ ipcMain.handle('attachment:pickAndSave', async (event, { noteId }) => {
 // 截图相关 IPC（自定义截图窗口）
 let screenshotOverlayWindow = null;
 
-ipcMain.handle('screenshot:startCapture', (event) => {
+ipcMain.handle('screenshot:startCapture', (_event) => {
   // eslint-disable-next-line no-async-promise-executor
   return new Promise(async (resolve) => {
     try {
@@ -685,3 +699,254 @@ ipcMain.handle('ai:generateText', async (event, params) => {
     };
   }
 });
+
+// ============================================
+//   Electron Store 数据管理 IPC 处理器
+// ============================================
+
+// 数据导入导出
+ipcMain.handle('data:import-all', async (event, data) => {
+  try {
+    dataService.importAll(data);
+    return { success: true, path: dataService.getStorePath() };
+  } catch (error) {
+    console.error('Data import error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('data:export-all', async () => {
+  try {
+    return dataService.exportAll();
+  } catch (error) {
+    console.error('Data export error:', error);
+    return { error: error.message };
+  }
+});
+
+ipcMain.handle('data:get-path', async () => {
+  try {
+    return dataService.getStorePath();
+  } catch (error) {
+    console.error('Get path error:', error);
+    return null;
+  }
+});
+
+// 主题管理
+ipcMain.handle('theme:create', async (event, name) => {
+  try {
+    return themeService.create(name);
+  } catch (error) {
+    console.error('Theme create error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('theme:get-all', async () => {
+  try {
+    return themeService.getAll();
+  } catch (error) {
+    console.error('Theme get all error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('theme:get-by-id', async (event, id) => {
+  try {
+    return themeService.getById(id);
+  } catch (error) {
+    console.error('Theme get by id error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('theme:update', async (event, id, updates) => {
+  try {
+    return themeService.update(id, updates);
+  } catch (error) {
+    console.error('Theme update error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('theme:delete', async (event, id) => {
+  try {
+    return themeService.delete(id);
+  } catch (error) {
+    console.error('Theme delete error:', error);
+    return false;
+  }
+});
+
+// 笔记管理
+ipcMain.handle('note:create', async (event, themeId, title) => {
+  try {
+    return noteService.create(themeId, title);
+  } catch (error) {
+    console.error('Note create error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('note:get-all', async () => {
+  try {
+    return noteService.getAll();
+  } catch (error) {
+    console.error('Note get all error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('note:get-by-id', async (event, id) => {
+  try {
+    return noteService.getById(id);
+  } catch (error) {
+    console.error('Note get by id error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('note:get-by-theme', async (event, themeId) => {
+  try {
+    return noteService.getByThemeId(themeId);
+  } catch (error) {
+    console.error('Note get by theme error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('note:update', async (event, id, updates) => {
+  try {
+    return noteService.update(id, updates);
+  } catch (error) {
+    console.error('Note update error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('note:delete', async (event, id) => {
+  try {
+    return noteService.delete(id);
+  } catch (error) {
+    console.error('Note delete error:', error);
+    return false;
+  }
+});
+
+// 附件元数据管理
+ipcMain.handle('attachment-meta:create', async (event, noteId, attachment) => {
+  try {
+    return attachmentService.create(noteId, attachment);
+  } catch (error) {
+    console.error('Attachment meta create error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('attachment-meta:get-all', async () => {
+  try {
+    return attachmentService.getAll();
+  } catch (error) {
+    console.error('Attachment meta get all error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('attachment-meta:get-by-note', async (event, noteId) => {
+  try {
+    return attachmentService.getByNoteId(noteId);
+  } catch (error) {
+    console.error('Attachment meta get by note error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('attachment-meta:update', async (event, id, updates) => {
+  try {
+    return attachmentService.update(id, updates);
+  } catch (error) {
+    console.error('Attachment meta update error:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('attachment-meta:delete', async (event, id) => {
+  try {
+    return attachmentService.delete(id);
+  } catch (error) {
+    console.error('Attachment meta delete error:', error);
+    return false;
+  }
+});
+
+// AI 模型配置
+ipcMain.handle('ai-model:get-all', async () => {
+  try {
+    return aiModelService.getAll();
+  } catch (error) {
+    console.error('AI model get all error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('ai-model:save', async (event, models) => {
+  try {
+    aiModelService.save(models);
+    return { success: true };
+  } catch (error) {
+    console.error('AI model save error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+// API 密钥
+ipcMain.handle('api-key:get-all', async () => {
+  try {
+    return apiKeyService.getAll();
+  } catch (error) {
+    console.error('API key get all error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('api-key:save', async (event, keys) => {
+  try {
+    apiKeyService.save(keys);
+    return { success: true };
+  } catch (error) {
+    console.error('API key save error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+// AI 对话历史
+ipcMain.handle('conversation:get-all', async () => {
+  try {
+    return aiConversationService.getAll();
+  } catch (error) {
+    console.error('Conversation get all error:', error);
+    return [];
+  }
+});
+
+ipcMain.handle('conversation:save', async (event, conversations) => {
+  try {
+    aiConversationService.save(conversations);
+    return { success: true };
+  } catch (error) {
+    console.error('Conversation save error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('conversation:get-by-note', async (event, noteId) => {
+  try {
+    return aiConversationService.getByNoteId(noteId);
+  } catch (error) {
+    console.error('Conversation get by note error:', error);
+    return [];
+  }
+});
+
+console.log('✅ Electron Store 数据服务已加载');

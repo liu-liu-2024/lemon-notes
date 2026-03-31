@@ -561,6 +561,11 @@
   font-family: var(--font-mono);
 }
 
+.model-max-tokens {
+  font-size: 11px;
+  color: var(--ink-300);
+}
+
 .model-card-actions {
   display: flex;
   gap: 8px;

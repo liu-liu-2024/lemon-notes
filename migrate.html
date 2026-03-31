@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>柠檬笔记 - 数据迁移工具</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 20px;
+      background: linear-gradient(135deg, #fafaf8 0%, #ffffff 100%);
+    }
+    .container {
+      background: white;
+      border-radius: 16px;
+      padding: 40px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #1a1918;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .subtitle {
+      color: #6f6b66;
+      margin-bottom: 30px;
+    }
+    .step {
+      background: #f5f4f1;
+      padding: 20px;
+      border-radius: 12px;
+      margin: 20px 0;
+      border-left: 4px solid #facc15;
+    }
+    .step h3 {
+      margin-top: 0;
+      color: #1a1918;
+    }
+    button {
+      background: linear-gradient(135deg, #facc15 0%, #ffc700 100%);
+      color: #1a1918;
+      border: none;
+      padding: 14px 28px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 10px 10px 10px 0;
+      transition: all 0.2s;
+      box-shadow: 0 2px 8px rgba(250, 204, 21, 0.3);
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(250, 204, 21, 0.4);
+    }
+    button:active {
+      transform: translateY(0);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .info {
+      background: #f5f3ff;
+      border-left: 4px solid #7c3aed;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 8px;
+    }
+    .success {
+      background: #d1fae5;
+      border-left: 4px solid #10b981;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 8px;
+    }
+    .error {
+      background: #fee2e2;
+      border-left: 4px solid #ef4444;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 8px;
+    }
+    .warning {
+      background: #fef3c7;
+      border-left: 4px solid #f59e0b;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 8px;
+    }
+    pre {
+      background: #1a1918;
+      color: #fafaf8;
+      padding: 20px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    #results {
+      margin-top: 30px;
+    }
+    .progress {
+      margin: 20px 0;
+    }
+    .progress-bar {
+      height: 8px;
+      background: #e3e1dd;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #facc15, #ffc700);
+      transition: width 0.3s;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      <span style="font-size: 40px;">🍋</span>
+      数据迁移工具
+    </h1>
+    <p class="subtitle">从 IndexedDB 迁移到文件系统存储</p>
+
+    <div class="warning">
+      <strong>⚠️ 迁移前必读</strong>
+      <ul style="margin: 10px 0 0 20px;">
+        <li>迁移过程会自动备份数据到"下载"文件夹</li>
+        <li>迁移不会删除原 IndexedDB 数据</li>
+        <li>建议在迁移前先导出一次数据作为额外备份</li>
+      </ul>
+    </div>
+
+    <div class="step">
+      <h3>步骤 1: 检查现有数据</h3>
+      <p>首先检查 IndexedDB 中有多少数据需要迁移</p>
+      <button onclick="checkIndexedDB()">检查数据</button>
+    </div>
+
+    <div class="step">
+      <h3>步骤 2: 开始迁移</h3>
+      <p>将数据从 IndexedDB 迁移到文件系统</p>
+      <button id="migrateBtn" onclick="migrateData()" disabled>开始迁移</button>
+    </div>
+
+    <div class="step">
+      <h3>步骤 3: 验证结果</h3>
+      <p>检查迁移后的数据是否完整</p>
+      <button id="verifyBtn" onclick="verifyData()" disabled>验证数据</button>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script>
+    let migrationData = null;
+
+    async function checkIndexedDB() {
+      const resultsDiv = document.getElementById('results');
+      resultsDiv.innerHTML = '<div class="info">正在检查 IndexedDB 数据...</div>';
+
+      try {
+        const themeStore = localforage.createInstance({ name: 'lemon', storeName: 'themes' });
+        const noteStore = localforage.createInstance({ name: 'lemon', storeName: 'notes' });
+        const attachmentStore = localforage.createInstance({ name: 'lemon', storeName: 'attachments' });
+        const aiModelStore = localforage.createInstance({ name: 'lemon', storeName: 'ai_models' });
+        const apiKeyStore = localforage.createInstance({ name: 'lemon', storeName: 'api_keys' });
+        const aiConversationStore = localforage.createInstance({ name: 'lemon', storeName: 'ai_conversations' });
+
+        const themes = await themeStore.getItem('all') || [];
+        const notes = await noteStore.getItem('all') || [];
+        const attachments = await attachmentStore.getItem('all') || [];
+        const ai_models = await aiModelStore.getItem('all') || [];
+        const api_keys = await apiKeyStore.getItem('all') || [];
+        const ai_conversations = await aiConversationStore.getItem('all') || [];
+
+        migrationData = { themes, notes, attachments, ai_models, api_keys, ai_conversations };
+
+        let html = '<div class="success"><strong>✅ 数据检查完成</strong></div>';
+        html += `
+          <h3>📊 数据统计</h3>
+          <ul>
+            <li>主题: ${themes.length} 条</li>
+            <li>笔记: ${notes.length} 条</li>
+            <li>附件: ${attachments.length} 条</li>
+            <li>AI模型: ${ai_models.length} 条</li>
+            <li>API密钥: ${api_keys.length} 条</li>
+            <li>AI对话: ${ai_conversations.length} 条</li>
+          </ul>
+        `;
+
+        if (themes.length === 0 && notes.length === 0) {
+          html += '<div class="warning"><strong>⚠️ 未发现任何数据</strong><br>可能数据在其他端口的数据库中，请确保在正确的端口运行应用。</div>';
+        } else {
+          html += '<div class="info"><strong>✨ 准备就绪！</strong><br>现在可以开始迁移了。</div>';
+          document.getElementById('migrateBtn').disabled = false;
+        }
+
+        resultsDiv.innerHTML = html;
+
+      } catch (error) {
+        console.error('检查数据失败:', error);
+        resultsDiv.innerHTML = `<div class="error"><strong>❌ 检查失败</strong><br>${error.message}</div>`;
+      }
+    }
+
+    async function migrateData() {
+      if (!migrationData) {
+        alert('请先检查数据！');
+        return;
+      }
+
+      const resultsDiv = document.getElementById('results');
+      resultsDiv.innerHTML = '<div class="info">正在迁移数据...</div><div class="progress"><div class="progress-bar"><div class="progress-fill" style="width: 30%"></div></div></div>';
+
+      try {
+        // 检查 Electron API 是否可用
+        if (!window.electronAPI?.data?.importAll) {
+          throw new Error('Electron API 不可用，请确保在 Electron 应用中运行此页面');
+        }
+
+        // 添加迁移元信息
+        const dataToMigrate = {
+          ...migrationData,
+          migratedAt: new Date().toISOString(),
+          migratedFrom: 'IndexedDB',
+          sourcePort: window.location.port,
+        };
+
+        // 保存到文件系统
+        const result = await window.electronAPI.data.importAll(dataToMigrate);
+
+        if (result.success) {
+          // 下载备份文件
+          const backupData = JSON.stringify(dataToMigrate, null, 2);
+          const blob = new Blob([backupData], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `lemon-backup-before-migration-${Date.now()}.json`;
+          link.click();
+
+          resultsDiv.innerHTML = `
+            <div class="success">
+              <strong>🎉 迁移成功！</strong>
+              <p>数据已保存到: <code>${result.path}</code></p>
+              <p>迁移前的备份已下载到"下载"文件夹</p>
+            </div>
+            <div class="info">
+              <strong>下一步操作：</strong>
+              <ol style="margin: 10px 0 0 20px;">
+                <li>点击"验证数据"按钮确认迁移结果</li>
+                <li>重启应用</li>
+                <li>检查所有功能是否正常</li>
+              </ol>
+            </div>
+          `;
+
+          document.getElementById('verifyBtn').disabled = false;
+
+        } else {
+          throw new Error(result.error || '保存失败');
+        }
+
+      } catch (error) {
+        console.error('迁移失败:', error);
+        resultsDiv.innerHTML = `
+          <div class="error">
+            <strong>❌ 迁移失败</strong>
+            <p>${error.message}</p>
+            <p>请检查：</p>
+            <ul style="margin: 10px 0 0 20px;">
+              <li>是否在 Electron 应用中运行</li>
+              <li>preload.js 是否正确配置</li>
+              <li>main.js 是否注册了数据 API</li>
+            </ul>
+          </div>
+        `;
+      }
+    }
+
+    async function verifyData() {
+      const resultsDiv = document.getElementById('results');
+      resultsDiv.innerHTML = '<div class="info">正在验证数据...</div>';
+
+      try {
+        const data = await window.electronAPI.data.exportAll();
+
+        const themes = data.themes || [];
+        const notes = data.notes || [];
+        const attachments = data.attachments || [];
+
+        let html = '<div class="success"><strong>✅ 数据验证完成</strong></div>';
+        html += `
+          <h3>📊 迁移后的数据</h3>
+          <ul>
+            <li>主题: ${themes.length} 条</li>
+            <li>笔记: ${notes.length} 条</li>
+            <li>附件: ${attachments.length} 条</li>
+          </ul>
+        `;
+
+        // 对比迁移前后的数据
+        if (migrationData) {
+          const match =
+            themes.length === migrationData.themes.length &&
+            notes.length === migrationData.notes.length &&
+            attachments.length === migrationData.attachments.length;
+
+          if (match) {
+            html += '<div class="success"><strong>🎉 数据完整！</strong><br>迁移前后的数据数量一致。</div>';
+          } else {
+            html += '<div class="warning"><strong>⚠️ 数据数量不一致</strong><br>请检查是否有数据丢失。</div>';
+          }
+        }
+
+        html += `
+          <div class="info">
+            <strong>✨ 迁移完成！</strong>
+            <p>现在你的数据存储在文件系统中，不再依赖端口。</p>
+            <p>数据文件位置: <code>${await window.electronAPI.data.getStorePath()}</code></p>
+          </div>
+        `;
+
+        resultsDiv.innerHTML = html;
+
+      } catch (error) {
+        console.error('验证失败:', error);
+        resultsDiv.innerHTML = `<div class="error"><strong>❌ 验证失败</strong><br>${error.message}</div>`;
+      }
+    }
+
+    // 页面加载时自动检查
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const info = document.createElement('div');
+        info.className = 'info';
+        info.innerHTML = '<strong>💡 提示</strong><br>点击"检查数据"按钮开始迁移流程。';
+        document.getElementById('results').appendChild(info);
+      }, 500);
+    });
+  </script>
+</body>
+</html>

@@ -28,6 +28,7 @@ function AIModelManager({ isOpen, onClose }) {
     model_type: 'text',
     api_endpoint: '',
     api_key: '',
+    max_tokens: 8192,
     parameters: '{}',
   });
 
@@ -100,6 +101,7 @@ function AIModelManager({ isOpen, onClose }) {
       model_type: model.model_type,
       api_endpoint: model.api_endpoint || '',
       api_key: '', // 编辑时不显示现有的 API Key
+      max_tokens: model.max_tokens || 8192,
       parameters: model.parameters || '{}',
     });
     setShowAddForm(true);
@@ -177,6 +179,7 @@ function AIModelManager({ isOpen, onClose }) {
       model_type: 'text',
       api_endpoint: getProviderEndpoint('openai'),
       api_key: '',
+      max_tokens: 8192,
       parameters: '{}',
     });
     setSelectedProvider('openai');
@@ -337,6 +340,23 @@ function AIModelManager({ isOpen, onClose }) {
                         />
                         <span className="field-hint">模型的 API 标识符</span>
                       </label>
+                      <label>
+                        最大输出 Tokens
+                        <input
+                          type="number"
+                          value={formData.max_tokens}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              max_tokens: parseInt(e.target.value, 10) || 8192,
+                            })
+                          }
+                          min="1"
+                          max="2000000"
+                          placeholder="8192"
+                        />
+                        <span className="field-hint">模型单次输出的 token 上限</span>
+                      </label>
                     </div>
 
                     <label>
@@ -478,6 +498,11 @@ function AIModelManager({ isOpen, onClose }) {
                               <span className="model-id">
                                 {model.model_identifier}
                               </span>
+                              {model.model_type === 'text' && (
+                                <span className="model-max-tokens" title="最大输出 Tokens">
+                                  最大 {(model.max_tokens || 8192).toLocaleString()} tokens
+                                </span>
+                              )}
                             </div>
 
                             <div className="model-card-actions">
