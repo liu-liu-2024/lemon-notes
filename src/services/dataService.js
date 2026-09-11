@@ -1,4 +1,8 @@
 import localforage from 'localforage';
+import {
+  getNextAttachmentSortOrder,
+  sortAttachmentsByOrder,
+} from '../utils/attachmentOrdering';
 
 // 配置 localforage
 const themeStore = localforage.createInstance({
@@ -260,6 +264,26 @@ export const apiKeyService = {
 export const attachmentService = {
   async create(data) {
     const attachments = await this.getAll();
+    const noteAttachments = attachments.filter(
+      (attachment) => String(attachment.note_id) === String(data.note_id)
+    );
+    const orderedNoteAttachments = sortAttachmentsByOrder(noteAttachments);
+    const hasExplicitOrder = noteAttachments.some(
+      (attachment) =>
+        attachment.sort_order !== null &&
+        attachment.sort_order !== undefined &&
+        attachment.sort_order !== '' &&
+        Number.isFinite(Number(attachment.sort_order))
+    );
+
+    if (!hasExplicitOrder) {
+      orderedNoteAttachments.forEach((attachment, index) => {
+        const existing = attachments.find((item) => item.id === attachment.id);
+        if (existing) existing.sort_order = index;
+      });
+    }
+
+    const nextSortOrder = getNextAttachmentSortOrder(noteAttachments);
     const newAttachment = {
       id: Date.now(),
       note_id: data.note_id,
@@ -269,6 +293,7 @@ export const attachmentService = {
       file_size: data.file_size || 0,
       source: data.source || 'manual',
       metadata: data.metadata || {},
+      sort_order: data.sort_order ?? nextSortOrder,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -284,9 +309,9 @@ export const attachmentService = {
 
   async getByNoteId(noteId) {
     const attachments = await this.getAll();
-    return attachments
-      .filter((a) => a.note_id === noteId)
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    return sortAttachmentsByOrder(
+      attachments.filter((attachment) => String(attachment.note_id) === String(noteId))
+    );
   },
 
   async getById(id) {

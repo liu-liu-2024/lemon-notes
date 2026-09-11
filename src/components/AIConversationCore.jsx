@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatAttachmentReferenceLabel } from '../utils/attachmentReferences';
 import './AIConversationCore.css';
 
 /**
@@ -22,17 +23,14 @@ function AIConversationCore({
   selectedAttachments,
   isLoadingAttachments,
   showAttachmentImageList,
-  showModelSelector,
   lastFailedText,
   // Refs
   messagesEndRef,
   referenceImageInputRef,
-  modelSelectorRef,
   // Setters
   setInputText,
   setUseNoteContext,
   setShowAttachmentImageList,
-  setShowModelSelector,
   setMessages,
   setErrorMsg,
   setLastFailedText,
@@ -40,8 +38,6 @@ function AIConversationCore({
   handleSend,
   handleContinueGenerate,
   handleRetry,
-  handleClearChat,
-  handleModelChange,
   handleAttachmentToggle,
   handleAttachmentRemove,
   handleReferenceImageAdd,
@@ -59,8 +55,6 @@ function AIConversationCore({
   onDownloadAttachment,
   onRenameAttachment,
   onInsertAttachment,
-  showDetachButton,
-  onDetach,
   onClose,
   headerTitle,
   headerTitleHint,
@@ -185,108 +179,42 @@ function AIConversationCore({
   const totalSelectedCount =
     selectedAttachments.length + referenceImageIds.length;
 
+  const getMessageAttachmentRefs = (msg) => {
+    if (msg.attachmentRefs?.length > 0) return msg.attachmentRefs;
+    return (msg.attachmentNames || []).map((name) => ({ id: name, label: name }));
+  };
+
   return (
     <div className="ai-core-root">
-      {/* ── Header ────────────────────────────────────────────── */}
-      <div className="ai-core-header">
-        <div className="header-left">
-          {headerTitle && (
-            <h3 className="ai-core-title">
-              {headerTitle}
-              {headerTitleHint && (
-                <span className="hint-text"> {headerTitleHint}</span>
-              )}
-            </h3>
-          )}
-          {/* 模型选择下拉框 */}
-          <select
-            className="model-select-compact"
-            value={selectedModel?.id || ''}
-            onChange={(e) => {
-              const m = models.find((m) => m.id === parseInt(e.target.value));
-              if (m) handleModelChange(m);
-            }}
-            disabled={isGenerating}
-            title={
-              selectedModel
-                ? `${selectedModel.name} (${selectedModel.provider})`
-                : '选择模型'
-            }
-          >
-            {models.length === 0 ? (
-              <option value="">请先添加模型</option>
-            ) : (
-              models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                  {m.model_type === 'image' ? ' 🖼' : ''}
-                </option>
-              ))
+      {/* ── Header（仅在有内容时渲染，避免顶部留白） ───────────── */}
+      {(headerTitle || noteContent || onClose) && (
+        <div className="ai-core-header">
+          <div className="header-left">
+            {headerTitle && (
+              <h3 className="ai-core-title">
+                {headerTitle}
+                {headerTitleHint && (
+                  <span className="hint-text"> {headerTitleHint}</span>
+                )}
+              </h3>
             )}
-          </select>
-        </div>
+          </div>
 
-        <div className="header-actions">
-          <button
-            className="btn-icon btn-icon-small"
-            onClick={() => setShowModelSelector(!showModelSelector)}
-            title={
-              selectedModel ? `当前模型: ${selectedModel.name}` : '选择AI模型'
-            }
-          >
-            ⚙️
-          </button>
-          {noteContent && (
-            <label className="context-toggle">
-              <input
-                type="checkbox"
-                checked={useNoteContext}
-                onChange={(e) => setUseNoteContext(e.target.checked)}
-              />
-              使用笔记上下文
-            </label>
-          )}
-          {showDetachButton && (
-            <button className="btn-icon" onClick={onDetach} title="脱离主界面">
-              ⛶
-            </button>
-          )}
-          <button
-            className="btn-icon"
-            onClick={handleClearChat}
-            title="清空对话"
-          >
-            🗑️
-          </button>
-          {onClose && (
-            <button className="btn-close" onClick={onClose} title="关闭">
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ── 模型选择菜单（浮层） ──────────────────────────────── */}
-      {showModelSelector && (
-        <div className="model-selector-dropdown" ref={modelSelectorRef}>
-          <div className="model-selector-header">选择 AI 模型</div>
-          <div className="model-list">
-            {models.length === 0 ? (
-              <div className="no-models">请先在设置中添加 AI 模型</div>
-            ) : (
-              models.map((model) => (
-                <div
-                  key={model.id}
-                  className={`model-item ${selectedModel?.id === model.id ? 'selected' : ''}`}
-                  onClick={() => handleModelChange(model)}
-                >
-                  <span className="model-name">{model.name}</span>
-                  <span className="model-provider">{model.provider}</span>
-                  {model.model_type === 'image' && (
-                    <span className="model-type-badge">🖼</span>
-                  )}
-                </div>
-              ))
+          <div className="header-actions">
+            {noteContent && (
+              <label className="context-toggle">
+                <input
+                  type="checkbox"
+                  checked={useNoteContext}
+                  onChange={(e) => setUseNoteContext(e.target.checked)}
+                />
+                使用笔记上下文
+              </label>
+            )}
+            {onClose && (
+              <button className="btn-close" onClick={onClose} title="关闭">
+                ✕
+              </button>
             )}
           </div>
         </div>
@@ -331,13 +259,25 @@ function AIConversationCore({
                     ))}
                   </div>
                 )}
-                {msg.attachmentNames?.length > 0 && (
+                {getMessageAttachmentRefs(msg).length > 0 && (
                   <div className="message-attachment-tags">
-                    {msg.attachmentNames.map((name) => (
-                      <span key={name} className="message-attachment-tag">
-                        📎 {name}
-                      </span>
-                    ))}
+                    {getMessageAttachmentRefs(msg).map((ref) => {
+                      const attachment = (attachments || []).find(
+                        (att) => String(att.id) === String(ref.id)
+                      );
+                      return (
+                        <button
+                          key={`${ref.id}-${ref.label}`}
+                          type="button"
+                          className="message-attachment-tag"
+                          onClick={() => attachment && onPreviewAttachment?.(attachment)}
+                          disabled={!attachment || !onPreviewAttachment}
+                          title={attachment ? ref.label : undefined}
+                        >
+                          {ref.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
                 {msg.displayContent ?? msg.content}
@@ -414,44 +354,18 @@ function AIConversationCore({
 
       {/* ── 输入区 ────────────────────────────────────────────── */}
       <div className="chat-input-area">
-        {/* 工具栏 */}
-        <div className="input-toolbar">
-          <>
-            <input
-              ref={referenceImageInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                handleReferenceImageAdd(file);
-              }}
-            />
-            <button
-              className="btn-reference-image"
-              onClick={() => referenceImageInputRef.current?.click()}
-              title="上传参考图（可选）"
-            >
-              🖼 上传参考图
-            </button>
-          </>
 
-          {currentNoteId && attachments && attachments.length > 0 && (
-            <button
-              className={`btn-toggle-attachments${showAttachmentImageList ? ' active' : ''}`}
-              onClick={() =>
-                setShowAttachmentImageList(!showAttachmentImageList)
-              }
-            >
-              📎 附件 ({attachments.length})
-              {totalSelectedCount > 0 && ` · 已选 ${totalSelectedCount}`}
-              <span className="toggle-icon">
-                {showAttachmentImageList ? '▼' : '▶'}
-              </span>
-            </button>
-          )}
-        </div>
+        <input
+          ref={referenceImageInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            handleReferenceImageAdd(file);
+          }}
+        />
 
         {/* 已选附件标签 */}
         {selectedAttachments.length > 0 && (
@@ -460,7 +374,7 @@ function AIConversationCore({
               .filter((att) => selectedAttachments.includes(att.id))
               .map((att) => (
                 <span key={att.id} className="attachment-tag">
-                  {att.file_name}
+                  {formatAttachmentReferenceLabel(attachments || [], att)}
                   <button
                     className="remove-tag"
                     onClick={() => handleAttachmentRemove(att.id)}
@@ -631,23 +545,48 @@ function AIConversationCore({
             </div>
           )}
 
-        {/* Textarea */}
-        <textarea
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          onKeyPress={handleKeyPress}
-          placeholder={
-            selectedModel?.model_type === 'image'
-              ? '描述你想生成的图片... (Enter 发送)'
-              : '输入消息... (Enter 发送, Shift+Enter 换行)'
-          }
-          rows={3}
-          disabled={isGenerating || models.length === 0}
-        />
+        {/* Textarea + 内嵌操作按钮 */}
+        <div className="textarea-shell">
+          <textarea
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyPress={handleKeyPress}
+            placeholder={
+              selectedModel?.model_type === 'image'
+                ? '描述你想生成的图片... (Enter 发送)'
+                : '输入消息... (Enter 发送, Shift+Enter 换行)'
+            }
+            rows={3}
+            disabled={isGenerating || models.length === 0}
+          />
+
+          <div className="textarea-actions">
+            <button
+              className="btn-icon-minimal"
+              onClick={() => referenceImageInputRef.current?.click()}
+              title="上传参考图（可选）"
+            >
+              🖼
+            </button>
+            <button
+              className="btn-icon-minimal btn-icon-send"
+              onClick={handleSend}
+              disabled={
+                isGenerating ||
+                isLoadingAttachments ||
+                models.length === 0 ||
+                !inputText.trim()
+              }
+              title="发送"
+            >
+              {isLoadingAttachments || isGenerating ? '…' : '➤'}
+            </button>
+          </div>
+        </div>
 
         {/* 底部操作栏 */}
-        <div className="input-actions">
-          {messages.length > 0 && (
+        {messages.length > 0 && (
+          <div className="input-actions">
             <button
               className="btn-secondary"
               onClick={handleInsertToNote}
@@ -655,24 +594,8 @@ function AIConversationCore({
             >
               插入对话到笔记
             </button>
-          )}
-          <button
-            className="btn-primary"
-            onClick={handleSend}
-            disabled={
-              isGenerating ||
-              isLoadingAttachments ||
-              models.length === 0 ||
-              !inputText.trim()
-            }
-          >
-            {isLoadingAttachments
-              ? '读取附件中...'
-              : isGenerating
-                ? '发送中...'
-                : '发送'}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

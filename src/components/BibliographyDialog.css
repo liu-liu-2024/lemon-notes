@@ -1,0 +1,710 @@
+.bibliography-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(17, 18, 22, 0.34);
+  backdrop-filter: blur(10px);
+}
+
+.bibliography-dialog {
+  width: min(1040px, 100%);
+  height: min(740px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(17, 18, 22, 0.12);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 28px 80px rgba(17, 18, 22, 0.24);
+}
+
+.bibliography-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid rgba(60, 60, 67, 0.12);
+  background: #fff;
+}
+
+.bibliography-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bibliography-header-icon {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(10, 132, 255, 0.1);
+  color: var(--lemon-700, #005fcc);
+}
+
+.bibliography-header h2 {
+  margin: 0;
+  color: #111216;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.bibliography-header p {
+  margin: 4px 0 0;
+  color: #3a3a3c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bibliography-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bibliography-summary span {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #f2f8ff;
+  color: #0b3e91;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bibliography-summary span:last-child {
+  background: #f7f7fa;
+  color: #3a3a3c;
+}
+
+.bibliography-icon-btn,
+.bibliography-text-btn,
+.bibliography-scholar-btn,
+.bibliography-save-btn,
+.bibliography-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bibliography-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f2f3f7;
+  color: #2c2c2e;
+}
+
+.bibliography-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border-bottom: 1px solid rgba(60, 60, 67, 0.12);
+  background: #fafbfc;
+}
+
+.bibliography-text-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: #fff;
+  color: #2c2c2e;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(60, 60, 67, 0.12);
+}
+
+.bibliography-primary-btn,
+.bibliography-save-btn {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 8px;
+  background: var(--lemon-600, #007aff);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.bibliography-primary-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.bibliography-primary-btn:last-child {
+  margin-left: auto;
+  background: #111216;
+}
+
+.bibliography-custom-export-btn {
+  margin-left: 0;
+  background: #111216;
+}
+
+.bibliography-error {
+  margin: 12px 22px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bibliography-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+}
+
+.bibliography-list {
+  overflow: auto;
+  padding: 14px;
+  border-right: 1px solid rgba(60, 60, 67, 0.12);
+  background: #f7f8fb;
+}
+
+.bibliography-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid rgba(60, 60, 67, 0.12);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(17, 18, 22, 0.04);
+}
+
+.bibliography-item:hover {
+  border-color: rgba(10, 132, 255, 0.22);
+}
+
+.bibliography-item.active {
+  border-color: rgba(10, 132, 255, 0.38);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.08);
+}
+
+.bibliography-order {
+  display: grid;
+  grid-template-columns: 16px 17px 17px;
+  align-items: center;
+  gap: 1px;
+  flex: 0 0 auto;
+  padding-right: 4px;
+  border-right: 1px solid rgba(10, 132, 255, 0.16);
+}
+
+.bibliography-order-number {
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.bibliography-list .bibliography-order-btn {
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #075985;
+  cursor: pointer;
+}
+
+.bibliography-list .bibliography-order-btn:hover:not(:disabled) {
+  background: rgba(10, 132, 255, 0.16);
+  color: #003b68;
+}
+
+.bibliography-list .bibliography-order-btn:disabled {
+  background: transparent;
+  color: rgba(71, 85, 105, 0.28);
+  cursor: not-allowed;
+}
+
+.bibliography-item input {
+  accent-color: var(--lemon-600, #007aff);
+}
+
+.bibliography-item-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bibliography-item-copy strong {
+  overflow: hidden;
+  color: #111216;
+  font-size: 13px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bibliography-item-copy small {
+  overflow: hidden;
+  color: #48484a;
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bibliography-status {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f2f3f7;
+  color: #48484a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bibliography-status--ready {
+  background: rgba(52, 199, 89, 0.14);
+  color: #248a3d;
+}
+
+.bibliography-status--error {
+  background: rgba(255, 59, 48, 0.12);
+  color: #b42318;
+}
+
+.spin {
+  animation: bibliography-spin 1s linear infinite;
+}
+
+@keyframes bibliography-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bibliography-editor {
+  overflow: auto;
+  padding: 22px;
+}
+
+.bibliography-editor-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.bibliography-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.eyebrow {
+  color: #636366;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bibliography-editor h3 {
+  margin: 5px 0 0;
+  color: #111216;
+  font-size: 17px;
+  font-weight: 800;
+  word-break: break-word;
+}
+
+.bibliography-scholar-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(60, 60, 67, 0.14);
+  border-radius: 8px;
+  background: #fff;
+  color: #2c2c2e;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bibliography-refresh-btn {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid rgba(0, 122, 255, 0.22);
+  border-radius: 8px;
+  background: #edf6ff;
+  color: #005fcc;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bibliography-refresh-btn:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.bibliography-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.bibliography-fields label,
+.bibliography-textarea-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bibliography-fields label:nth-child(2),
+.bibliography-fields label:nth-child(3),
+.bibliography-textarea-label {
+  grid-column: 1 / -1;
+}
+
+.bibliography-fields span,
+.bibliography-textarea-label > span {
+  color: #3a3a3c;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bibliography-fields input,
+.bibliography-textarea-label textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid rgba(60, 60, 67, 0.16);
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #111216;
+  font: inherit;
+  font-size: 12px;
+  box-shadow: inset 0 1px 2px rgba(17, 18, 22, 0.04);
+}
+
+.bibliography-fields input:focus,
+.bibliography-textarea-label textarea:focus {
+  border-color: #5aacff;
+  box-shadow: 0 0 0 3px #dbeafe;
+}
+
+.bibliography-textarea-label {
+  margin-top: 14px;
+}
+
+.bibliography-textarea-label textarea {
+  min-height: 150px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.bibliography-save-btn {
+  margin-top: 12px;
+}
+
+.bibliography-format-panel {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid rgba(60, 60, 67, 0.14);
+  border-radius: 10px;
+  background: #fbfcff;
+}
+
+.bibliography-format-panel--export {
+  margin: 12px 22px;
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+
+.bibliography-format-panel--export.is-collapsed {
+  margin-bottom: 8px;
+}
+
+.bibliography-format-panel--export .bibliography-format-list {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.bibliography-format-toggle {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  color: #111216;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bibliography-format-toggle > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bibliography-format-toggle strong {
+  overflow: hidden;
+  color: #111216;
+  font-size: 13px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bibliography-format-content {
+  margin-top: 12px;
+}
+
+.bibliography-format-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.bibliography-format-heading h3 {
+  margin: 5px 0 0;
+  color: #111216;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.bibliography-separator-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bibliography-separator-field span {
+  color: #3a3a3c;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bibliography-separator-field input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid rgba(60, 60, 67, 0.16);
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #111216;
+  font: inherit;
+  font-size: 12px;
+  box-shadow: inset 0 1px 2px rgba(17, 18, 22, 0.04);
+}
+
+.bibliography-separator-field input:focus {
+  border-color: #5aacff;
+  box-shadow: 0 0 0 3px #dbeafe;
+}
+
+.bibliography-format-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bibliography-format-row {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid rgba(60, 60, 67, 0.12);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.bibliography-field-toggle {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #111216;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bibliography-field-toggle input {
+  accent-color: var(--lemon-600, #007aff);
+}
+
+.bibliography-field-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bibliography-format-actions {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bibliography-format-actions .bibliography-order-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(60, 60, 67, 0.14);
+  border-radius: 7px;
+  background: #f7f8fb;
+  color: #2c2c2e;
+  cursor: pointer;
+}
+
+.bibliography-order-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.bibliography-preview {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f2f8ff;
+}
+
+.bibliography-preview span {
+  display: block;
+  margin-bottom: 6px;
+  color: #0b3e91;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bibliography-preview p {
+  margin: 0;
+  color: #111216;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.bibliography-empty {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 20px;
+  color: #48484a;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .bibliography-backdrop {
+    padding: 10px;
+  }
+
+  .bibliography-dialog {
+    height: calc(100vh - 20px);
+  }
+
+  .bibliography-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .bibliography-summary {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .bibliography-body {
+    grid-template-columns: 1fr;
+  }
+
+  .bibliography-list {
+    max-height: 240px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(60, 60, 67, 0.12);
+  }
+
+  .bibliography-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .bibliography-primary-btn:last-child {
+    margin-left: 0;
+  }
+
+  .bibliography-custom-export-btn {
+    margin-left: 0;
+  }
+
+  .bibliography-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .bibliography-fields label:nth-child(n) {
+    grid-column: 1;
+  }
+
+  .bibliography-format-heading,
+  .bibliography-format-list {
+    grid-template-columns: 1fr;
+  }
+
+  .bibliography-format-panel--export {
+    margin: 10px;
+  }
+
+  .bibliography-format-panel--export .bibliography-format-list {
+    grid-template-columns: 1fr;
+  }
+}

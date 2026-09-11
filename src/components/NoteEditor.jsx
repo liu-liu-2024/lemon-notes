@@ -30,20 +30,93 @@ import {
   Redo,
   ChevronUp,
   ChevronDown,
+  ChevronRight,
+  PanelLeftClose,
 } from 'lucide-react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { ReactRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TextAlign from '@tiptap/extension-text-align';
+import {
+  FontFamily,
+  FontSize,
+  LineHeight,
+  TextStyle,
+} from '@tiptap/extension-text-style';
 import ResizableImage from '../utils/resizableImage';
 import Placeholder from '@tiptap/extension-placeholder';
 import Highlight from '@tiptap/extension-highlight';
 import CodeBlock from '@tiptap/extension-code-block';
+import Link from '@tiptap/extension-link';
 import tippy from 'tippy.js';
 import { SlashCommand, getSuggestionItems } from '../utils/slashCommand';
 import CommandMenu from './CommandMenu';
-import AttachmentPanel from './AttachmentPanel';
 import './NoteEditor.css';
+
+const FONT_FAMILY_OPTIONS = [
+  { value: '', label: '默认字体' },
+  { value: 'Microsoft YaHei', label: '微软雅黑' },
+  { value: 'SimSun', label: '宋体' },
+  { value: 'KaiTi', label: '楷体' },
+  { value: 'Arial', label: 'Arial' },
+  { value: 'Times New Roman', label: 'Times New Roman' },
+  { value: 'Georgia', label: 'Georgia' },
+  { value: 'Courier New', label: 'Courier New' },
+];
+
+const FONT_SIZE_OPTIONS = [
+  { value: '', label: '默认字号' },
+  { value: '12px', label: '12' },
+  { value: '14px', label: '14' },
+  { value: '16px', label: '16' },
+  { value: '18px', label: '18' },
+  { value: '20px', label: '20' },
+  { value: '24px', label: '24' },
+  { value: '28px', label: '28' },
+  { value: '32px', label: '32' },
+];
+
+const LINE_HEIGHT_OPTIONS = [
+  { value: '', label: '默认行间距' },
+  { value: '0.5', label: '0.5 倍' },
+  { value: '1.35', label: '紧凑' },
+  { value: '1.5', label: '1.5 倍' },
+  { value: '1.8', label: '标准' },
+  { value: '2', label: '双倍' },
+];
+
+// 自定义 Link 扩展，保留 data-file-path 和 data-attachment-id 属性
+const CustomLink = Link.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      'data-file-path': {
+        default: null,
+        parseHTML: element => element.getAttribute('data-file-path'),
+        renderHTML: attributes => {
+          if (!attributes['data-file-path']) {
+            return {};
+          }
+          return {
+            'data-file-path': attributes['data-file-path'],
+          };
+        },
+      },
+      'data-attachment-id': {
+        default: null,
+        parseHTML: element => element.getAttribute('data-attachment-id'),
+        renderHTML: attributes => {
+          if (!attributes['data-attachment-id']) {
+            return {};
+          }
+          return {
+            'data-attachment-id': attributes['data-attachment-id'],
+          };
+        },
+      },
+    };
+  },
+});
 
 const NoteEditor = forwardRef(
   (
@@ -51,6 +124,8 @@ const NoteEditor = forwardRef(
       note,
       onUpdate,
       onToggleAIPanel,
+      onToggleSidebar,
+      isSidebarCollapsed,
       onAIGenerate,
       attachments,
       onAddAttachment,
@@ -61,12 +136,22 @@ const NoteEditor = forwardRef(
       onAttachmentDownload,
       onAttachmentAnalyze,
       onScreenshot,
+      onDropFiles,
+      onToggleAttachmentWindow,
     },
     ref
   ) => {
     const [localTitle, setLocalTitle] = useState(note?.title || '');
     const [showColorPicker, setShowColorPicker] = useState(false);
     const [showHighlightPicker, setShowHighlightPicker] = useState(false);
+    const [isDragOver, setIsDragOver] = useState(false);
+    const [showEditorLines, setShowEditorLines] = useState(() => {
+      try {
+        return localStorage.getItem('lemon:editor-lines') === 'true';
+      } catch {
+        return false;
+      }
+    });
     const [isToolbarCollapsed, setIsToolbarCollapsed] = useState(() => {
       try {
         const saved = localStorage.getItem('柠檬_toolbarCollapsed');
@@ -75,6 +160,9 @@ const NoteEditor = forwardRef(
         return false;
       }
     });
+    const [fontFamily, setFontFamily] = useState('');
+    const [fontSize, setFontSize] = useState('');
+    const [lineHeight, setLineHeight] = useState('');
     const fileInputRef = React.useRef(null);
     const isComposingRef = useRef(false);
 
@@ -87,10 +175,6 @@ const NoteEditor = forwardRef(
     }, [note, onUpdate]);
 
     // 切换笔记时同步本地标题，输入时不干扰
-    useEffect(() => {
-      setLocalTitle(note?.title || '');
-    }, [note?.id]);
-
     // 保存工具栏折叠状态
     useEffect(() => {
       localStorage.setItem(
@@ -99,14 +183,46 @@ const NoteEditor = forwardRef(
       );
     }, [isToolbarCollapsed]);
 
+    useEffect(() => {
+      localStorage.setItem('lemon:editor-lines', String(showEditorLines));
+    }, [showEditorLines]);
+
+    function handleAttachmentLinkClick(e) {
+      const target = e.target;
+      console.log('[NoteEditor] 点击事件触发', { target, classList: target.classList, tagName: target.tagName });
+
+      let linkElement = target;
+      if (!target.classList.contains('attachment-link')) {
+        linkElement = target.closest('.attachment-link');
+      }
+
+      console.log('[NoteEditor] 找到的链接元素', linkElement);
+
+      if (linkElement && linkElement.classList.contains('attachment-link')) {
+        e.preventDefault();
+        e.stopPropagation();
+        const filePath = linkElement.getAttribute('data-file-path');
+        console.log('[NoteEditor] 文件路径', filePath);
+        if (filePath) {
+          console.log('[NoteEditor] 调用 openFile', filePath);
+          window.electronAPI.attachment.openFile({ filePath });
+        }
+      }
+    }
+
     const editor = useEditor({
       extensions: [
         StarterKit.configure({
           codeBlock: false, // 使用自定义 CodeBlock
+          link: false, // 使用自定义附件 Link，避免与 StarterKit 内置 Link 重复注册
         }),
         TextAlign.configure({
           types: ['heading', 'paragraph'],
         }),
+        TextStyle,
+        FontFamily,
+        FontSize,
+        LineHeight,
         ResizableImage,
         Placeholder.configure({
           placeholder: '输入 / 开始编辑...',
@@ -115,6 +231,12 @@ const NoteEditor = forwardRef(
           multicolor: true,
         }),
         CodeBlock,
+        CustomLink.configure({
+          openOnClick: false,
+          HTMLAttributes: {
+            class: 'attachment-link',
+          },
+        }),
         SlashCommand.configure({
           suggestion: {
             items: getSuggestionItems,
@@ -184,6 +306,11 @@ const NoteEditor = forwardRef(
           currentOnUpdate(currentNote.id, { content: html });
         }
       },
+      onCreate: ({ editor }) => {
+        // 添加点击事件监听器以处理附件链接
+        const editorElement = editor.view.dom;
+        editorElement.addEventListener('click', handleAttachmentLinkClick);
+      },
     });
 
     useEffect(() => {
@@ -194,12 +321,24 @@ const NoteEditor = forwardRef(
           // flushSync conflicting with an in-progress React render.
           window.queueMicrotask(() => {
             if (!editor.isDestroyed) {
-              editor.commands.setContent(note.content || '');
+              editor.commands.setContent(note.content || '', {
+                emitUpdate: false,
+              });
             }
           });
         }
       }
-    }, [note?.id, editor]);
+    }, [note?.id, note?.content, editor]);
+
+    // 清理事件监听器
+    useEffect(() => {
+      if (editor) {
+        const editorElement = editor.view.dom;
+        return () => {
+          editorElement.removeEventListener('click', handleAttachmentLinkClick);
+        };
+      }
+    }, [editor]);
 
     // 暴露方法给父组件
     useImperativeHandle(
@@ -215,6 +354,7 @@ const NoteEditor = forwardRef(
             editor.chain().focus().setImage({ src }).run();
           }
         },
+        getHTML: () => editor?.getHTML() || '',
       }),
       [editor]
     );
@@ -270,6 +410,29 @@ const NoteEditor = forwardRef(
       fileInputRef.current?.click();
     };
 
+    const handleDragOver = (e) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setIsDragOver(true);
+    };
+
+    const handleDragLeave = (e) => {
+      if (e.currentTarget.contains(e.relatedTarget)) return;
+      setIsDragOver(false);
+    };
+
+    const handleDrop = (e) => {
+      e.preventDefault();
+      setIsDragOver(false);
+      const files = Array.from(e.dataTransfer.files || []);
+      console.log('[NoteEditor] handleDrop 触发', { filesCount: files.length, hasOnDropFiles: !!onDropFiles });
+      if (files.length && onDropFiles) {
+        console.log('[NoteEditor] 调用 onDropFiles', files.map(f => f.name));
+        onDropFiles(files);
+      }
+    };
+
     const handleAIGenerate = () => {
       if (editor) {
         const { from, to } = editor.state.selection;
@@ -287,9 +450,61 @@ const NoteEditor = forwardRef(
       }
     };
 
+    const handleFontFamilyChange = (event) => {
+      const value = event.target.value;
+      setFontFamily(value);
+      const chain = editor.chain().focus();
+      if (value) {
+        chain.setFontFamily(value).run();
+      } else {
+        chain.unsetFontFamily().run();
+      }
+    };
+
+    const handleFontSizeChange = (event) => {
+      const value = event.target.value;
+      setFontSize(value);
+      const chain = editor.chain().focus();
+      if (value) {
+        chain.setFontSize(value).run();
+      } else {
+        chain.unsetFontSize().run();
+      }
+    };
+
+    const handleLineHeightChange = (event) => {
+      const value = event.target.value;
+      setLineHeight(value);
+      const chain = editor.chain().focus();
+      if (value) {
+        chain.setLineHeight(value).run();
+      } else {
+        chain.unsetLineHeight().run();
+      }
+    };
+
     if (!note) {
       return (
-        <div className="note-editor empty">
+        <div
+          className={`note-editor empty${isDragOver ? ' drag-over' : ''}`}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          {onToggleSidebar && (
+            <button
+              className={`btn-sidebar-toggle btn-sidebar-toggle-floating${isSidebarCollapsed ? ' btn-sidebar-toggle-collapsed' : ''}`}
+              onClick={onToggleSidebar}
+              title={isSidebarCollapsed ? '展开主题栏' : '收起主题栏'}
+              aria-label={isSidebarCollapsed ? '展开主题栏' : '收起主题栏'}
+            >
+              {isSidebarCollapsed ? (
+                <ChevronRight size={14} strokeWidth={2.5} />
+              ) : (
+                <PanelLeftClose size={16} strokeWidth={2} />
+              )}
+            </button>
+          )}
           <div className="empty-editor-state">
             <h2>选择或创建一篇笔记</h2>
             <p>在左侧选择一个主题，然后创建或选择笔记开始编辑</p>
@@ -299,8 +514,33 @@ const NoteEditor = forwardRef(
     }
 
     return (
-      <div className="note-editor">
+      <div
+        className={`note-editor${isDragOver ? ' drag-over' : ''}${showEditorLines ? ' editor-lines-visible' : ''}`}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {isSidebarCollapsed && onToggleSidebar && (
+          <button
+            className="btn-sidebar-toggle-collapsed"
+            onClick={onToggleSidebar}
+            title="展开主题栏"
+            aria-label="展开主题栏"
+          >
+            <ChevronRight size={14} strokeWidth={2.5} />
+          </button>
+        )}
         <div className="editor-header">
+          {onToggleSidebar && (
+            <button
+              className={`btn-sidebar-toggle${isSidebarCollapsed ? ' btn-sidebar-toggle-hidden' : ''}`}
+              onClick={onToggleSidebar}
+              title={isSidebarCollapsed ? '展开主题栏' : '收起主题栏'}
+              aria-label={isSidebarCollapsed ? '展开主题栏' : '收起主题栏'}
+            >
+              <PanelLeftClose size={16} strokeWidth={2} />
+            </button>
+          )}
           <input
             type="text"
             className="note-title-input"
@@ -310,6 +550,15 @@ const NoteEditor = forwardRef(
             onCompositionEnd={handleTitleCompositionEnd}
             placeholder="无标题"
           />
+          <button
+            className={`btn-editor-lines-toggle${showEditorLines ? ' is-active' : ''}`}
+            onClick={() => setShowEditorLines((value) => !value)}
+            title={showEditorLines ? '隐藏行底线' : '显示行底线'}
+            aria-label={showEditorLines ? '隐藏编辑器行底线' : '显示编辑器行底线'}
+            aria-pressed={showEditorLines}
+          >
+            <List size={15} strokeWidth={2} />
+          </button>
           {onToggleAIPanel && (
             <button
               className="btn-ai-toggle"
@@ -411,6 +660,54 @@ const NoteEditor = forwardRef(
             >
               <Heading3 size={16} strokeWidth={2.5} />
             </button>
+
+            <div className="toolbar-divider"></div>
+
+            <label className="toolbar-format-select">
+              <span>字体</span>
+              <select
+                aria-label="字体"
+                value={fontFamily}
+                onChange={handleFontFamilyChange}
+                title="字体"
+              >
+                {FONT_FAMILY_OPTIONS.map((option) => (
+                  <option key={option.value || 'default'} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="toolbar-format-select toolbar-format-select-size">
+              <span>字号</span>
+              <select
+                aria-label="字号"
+                value={fontSize}
+                onChange={handleFontSizeChange}
+                title="字号"
+              >
+                {FONT_SIZE_OPTIONS.map((option) => (
+                  <option key={option.value || 'default'} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="toolbar-format-select toolbar-format-select-line-height">
+              <span>行间距</span>
+              <select
+                aria-label="行间距"
+                value={lineHeight}
+                onChange={handleLineHeightChange}
+                title="行间距"
+              >
+                {LINE_HEIGHT_OPTIONS.map((option) => (
+                  <option key={option.value || 'default'} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <div className="toolbar-divider"></div>
 
@@ -575,8 +872,8 @@ const NoteEditor = forwardRef(
             <button onClick={addImage} title="插入图片" aria-label="插入图片">
               <ImageIcon size={16} strokeWidth={2.5} />
             </button>
-            {onAddAttachment && (
-              <button onClick={onAddAttachment} title="添加附件" aria-label="添加附件">
+            {onToggleAttachmentWindow && (
+              <button onClick={onToggleAttachmentWindow} title="附件窗口" aria-label="打开附件窗口">
                 <Paperclip size={16} strokeWidth={2.5} />
               </button>
             )}
@@ -623,19 +920,8 @@ const NoteEditor = forwardRef(
           onChange={handleImageUpload}
         />
 
-        <div className="editor-content-wrapper">
+        <div className="editor-content-wrapper" onClick={handleAttachmentLinkClick}>
           <EditorContent editor={editor} className="editor-content" />
-          <AttachmentPanel
-            attachments={attachments}
-            onAdd={onAddAttachment}
-            onDelete={onAttachmentDelete}
-            onRename={onAttachmentRename}
-            onInsertToNote={onAttachmentInsert}
-            onPreview={onAttachmentPreview}
-            onDownload={onAttachmentDownload}
-            onAnalyze={onAttachmentAnalyze}
-            onScreenshot={onScreenshot}
-          />
         </div>
       </div>
     );

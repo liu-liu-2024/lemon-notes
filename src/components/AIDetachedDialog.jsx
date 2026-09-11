@@ -103,7 +103,6 @@ function AIDetachedDialog({
             noteContent={noteContent}
             currentNoteId={currentNoteId}
             attachments={attachments}
-            showDetachButton={false}
             onClose={handleClose}
             onInsert={onInsert}
             onSaveAsAttachment={onSaveAsAttachment}

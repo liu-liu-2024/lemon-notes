@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Citrus, Folder, FolderOpen, Edit3, Trash2, Plus, Check, X, ChevronRight, ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, Citrus, Folder, FolderOpen, Edit3, Trash2, Plus, Check, X, ChevronRight, ChevronDown, Paperclip, BookOpen } from 'lucide-react';
+import { getAttachmentDisplayName } from '../utils/attachmentReferences';
 import './Sidebar.css';
 
 function Sidebar({
@@ -14,6 +15,10 @@ function Sidebar({
   onNoteSelect,
   onNoteCreate,
   onNoteDelete,
+  onThemeDropFiles,
+  onThemeBibliography,
+  onReorderAttachment,
+  attachments = [],
   style,
 }) {
   const [isCreating, setIsCreating] = useState(false);
@@ -21,6 +26,8 @@ function Sidebar({
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState('');
   const [expandedThemeId, setExpandedThemeId] = useState(null);
+  const [dragOverThemeId, setDragOverThemeId] = useState(null);
+  const [expandedNoteId, setExpandedNoteId] = useState(null);
   const isComposingNewRef = useRef(false);
   const isComposingEditRef = useRef(false);
 
@@ -147,7 +154,27 @@ function Sidebar({
           {themes.map((theme) => (
             <div key={theme.id} className="theme-group">
               <div
-                className={`theme-item ${selectedTheme?.id === theme.id ? 'active' : ''}`}
+                className={`theme-item ${selectedTheme?.id === theme.id ? 'active' : ''}${dragOverThemeId === theme.id ? ' drag-over' : ''}`}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes('Files')) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'copy';
+                  setDragOverThemeId(theme.id);
+                }}
+                onDragLeave={(e) => {
+                  if (e.currentTarget.contains(e.relatedTarget)) return;
+                  setDragOverThemeId((id) => (id === theme.id ? null : id));
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOverThemeId(null);
+                  const files = Array.from(e.dataTransfer.files || []);
+                  console.log('[Sidebar] onDrop 触发', { themeId: theme.id, filesCount: files.length, hasOnThemeDropFiles: !!onThemeDropFiles });
+                  if (files.length && onThemeDropFiles) {
+                    console.log('[Sidebar] 调用 onThemeDropFiles', files.map(f => f.name));
+                    onThemeDropFiles(theme, files);
+                  }
+                }}
               >
                 {editingId === theme.id ? (
                   <div className="theme-edit-container">
@@ -221,6 +248,17 @@ function Sidebar({
                     </div>
                     <div className="theme-actions">
                       <button
+                        className="btn-icon btn-icon-reference"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onThemeBibliography?.(theme);
+                        }}
+                        title={`导出"${theme.name}"的参考文献`}
+                        aria-label={`导出"${theme.name}"参考文献引用`}
+                      >
+                        <BookOpen size={14} strokeWidth={2} />
+                      </button>
+                      <button
                         className="btn-icon"
                         onClick={(e) => {
                           console.log('🔴 点击了编辑按钮', theme);
@@ -260,7 +298,9 @@ function Sidebar({
                     {notes.length === 0 ? (
                       <div className="theme-notes-empty">暂无笔记</div>
                     ) : (
-                      notes.map((note, index) => (
+                      notes.map((note, index) => {
+                        const noteAttachments = attachments.filter(att => att.note_id === note.id);
+                        return (
                         <div
                           key={note.id}
                           className={`sidebar-note-item ${selectedNote?.id === note.id ? 'active' : ''}`}
@@ -289,10 +329,77 @@ function Sidebar({
                             </div>
                             <div className="sidebar-note-meta">
                               {formatDate(note.updated_at)}
+                              {noteAttachments.length > 0 && (
+                                <button
+                                  className="sidebar-note-attachment-dropdown"
+                                  aria-label="查看附件"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedNoteId(expandedNoteId === note.id ? null : note.id);
+                                  }}
+                                  title="查看附件"
+                                >
+                                  <Paperclip size={12} strokeWidth={2} />
+                                  <span>{noteAttachments.length}</span>
+                                  <ChevronRight
+                                    size={10}
+                                    strokeWidth={2.5}
+                                    style={{
+                                      transform: expandedNoteId === note.id ? 'rotate(90deg)' : 'rotate(0deg)',
+                                      transition: 'transform 0.2s ease'
+                                    }}
+                                  />
+                                </button>
+                              )}
                             </div>
+                            {expandedNoteId === note.id && noteAttachments.length > 0 && (
+                              <div className="sidebar-note-attachments">
+                                {noteAttachments.map((att, attachmentIndex) => {
+                                  const label = getAttachmentDisplayName(att);
+                                  return (
+                                    <div key={att.id} className="sidebar-attachment-item">
+                                      {onReorderAttachment && (
+                                        <div className="sidebar-attachment-order" aria-label={`附件 ${attachmentIndex + 1} 排序`}>
+                                          <button
+                                            type="button"
+                                            className="sidebar-attachment-order-btn"
+                                            onClick={(event) => {
+                                              event.stopPropagation();
+                                              onReorderAttachment(att.id, -1);
+                                            }}
+                                            title="上移附件"
+                                            aria-label="上移附件"
+                                            disabled={attachmentIndex === 0}
+                                          >
+                                            <ArrowUp size={12} strokeWidth={2.5} />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="sidebar-attachment-order-btn"
+                                            onClick={(event) => {
+                                              event.stopPropagation();
+                                              onReorderAttachment(att.id, 1);
+                                            }}
+                                            title="下移附件"
+                                            aria-label="下移附件"
+                                            disabled={attachmentIndex === noteAttachments.length - 1}
+                                          >
+                                            <ArrowDown size={12} strokeWidth={2.5} />
+                                          </button>
+                                        </div>
+                                      )}
+                                      <span className="sidebar-attachment-name" title={label}>
+                                        {label}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         </div>
-                      ))
+                        );
+                      })
                     )}
                     <div className="theme-notes-footer">
                       <button

@@ -1,100 +1,107 @@
 /* ============================================
-   柠檬 (Lemon) — Design System
-   Modern Editorial Aesthetic
+   Lemon - iOS inspired design tokens
    ============================================ */
 
 :root {
-  /* — Lemon Accent Scale (Refined) — */
-  --lemon-50: #fffef5;
-  --lemon-100: #fff9e0;
-  --lemon-200: #fff0b3;
-  --lemon-300: #ffe680;
-  --lemon-400: #ffd633;
-  --lemon-500: #ffc700;
-  --lemon-600: #e6b300;
-  --lemon-700: #cc9f00;
-  --lemon-800: #997700;
+  color-scheme: light;
 
-  /* — Ink (Text/Neutral) Scale — */
-  --ink-950: #0a0908;
-  --ink-900: #1a1918;
-  --ink-800: #2a2826;
-  --ink-700: #3d3a37;
-  --ink-600: #524e4a;
-  --ink-500: #6f6b66;
-  --ink-400: #9d9892;
-  --ink-300: #cac7c2;
-  --ink-200: #e3e1dd;
-  --ink-100: #f2f1ee;
-  --ink-50: #fafaf8;
+  --brand-yellow: #ffd60a;
 
-  /* — AI Accent (Sophisticated Purple) — */
-  --ai-500: #7c3aed;
-  --ai-600: #6d28d9;
-  --ai-700: #5b21b6;
-  --ai-400: #a78bfa;
-  --ai-300: #c4b5fd;
-  --ai-100: #ede9fe;
-  --ai-50: #f5f3ff;
+  --lemon-50: #f2f8ff;
+  --lemon-100: #e4f0ff;
+  --lemon-200: #cfe4ff;
+  --lemon-300: #9ecbff;
+  --lemon-400: #5aacff;
+  --lemon-500: #0a84ff;
+  --lemon-600: #007aff;
+  --lemon-700: #005fcc;
+  --lemon-800: #0b3e91;
 
-  /* — Semantic Colors — */
-  --success-500: #10b981;
-  --success-100: #d1fae5;
-  --success-700: #059669;
-  --error-500: #ef4444;
-  --error-100: #fee2e2;
-  --error-200: #fecaca;
-  --warning-500: #f59e0b;
-  --warning-100: #fef3c7;
+  --ink-950: #111216;
+  --ink-900: #1c1c1e;
+  --ink-800: #2c2c2e;
+  --ink-700: #3a3a3c;
+  --ink-600: #48484a;
+  --ink-500: #636366;
+  --ink-400: #8e8e93;
+  --ink-300: #c7c7cc;
+  --ink-200: #d8d8dc;
+  --ink-100: #ececf1;
+  --ink-50: #f7f7fa;
 
-  /* — Surfaces (Layered Depth) — */
-  --surface-primary: #ffffff;
-  --surface-secondary: #fafaf8;
-  --surface-tertiary: #f5f4f1;
-  --surface-sidebar: #f8f7f4;
-  --surface-elevated: #ffffff;
-  --surface-glass: rgba(255, 255, 255, 0.85);
+  --ai-50: #f4f3ff;
+  --ai-100: #ebe8ff;
+  --ai-200: #dbd4ff;
+  --ai-300: #c3b8ff;
+  --ai-400: #a095ff;
+  --ai-500: #6e6af8;
+  --ai-600: #5e5ce6;
+  --ai-700: #4c48c2;
+  --ai-800: #37348c;
 
-  /* — Borders (Subtle Hierarchy) — */
-  --border-light: #f0efeb;
-  --border-default: #e3e1dd;
-  --border-strong: #cac7c2;
-  --border-accent: rgba(255, 199, 0, 0.3);
+  --success-500: #34c759;
+  --success-100: rgba(52, 199, 89, 0.14);
+  --success-700: #248a3d;
+  --error-500: #ff3b30;
+  --error-100: rgba(255, 59, 48, 0.12);
+  --error-200: rgba(255, 59, 48, 0.18);
+  --warning-500: #ff9f0a;
+  --warning-100: rgba(255, 159, 10, 0.14);
 
-  /* — Shadows (Elevated & Refined) — */
-  --shadow-xs: 0 1px 2px rgba(26, 25, 24, 0.05);
-  --shadow-sm: 0 2px 4px rgba(26, 25, 24, 0.06), 0 1px 2px rgba(26, 25, 24, 0.03);
-  --shadow-md: 0 4px 8px rgba(26, 25, 24, 0.08), 0 2px 4px rgba(26, 25, 24, 0.04);
-  --shadow-lg: 0 12px 24px rgba(26, 25, 24, 0.1), 0 4px 8px rgba(26, 25, 24, 0.05);
-  --shadow-xl: 0 24px 48px rgba(26, 25, 24, 0.12), 0 8px 16px rgba(26, 25, 24, 0.06);
-  --shadow-overlay: 0 32px 64px rgba(26, 25, 24, 0.16);
-  --shadow-glow: 0 0 24px rgba(255, 199, 0, 0.15);
+  --surface-primary: rgba(255, 255, 255, 0.88);
+  --surface-secondary: rgba(250, 250, 252, 0.8);
+  --surface-tertiary: rgba(242, 243, 247, 0.88);
+  --surface-sidebar: rgba(245, 246, 250, 0.82);
+  --surface-elevated: rgba(255, 255, 255, 0.96);
+  --surface-floating: rgba(255, 255, 255, 0.72);
+  --surface-glass: rgba(255, 255, 255, 0.66);
+  --surface-muted: rgba(60, 60, 67, 0.08);
 
-  /* — Radii (Refined Curves) — */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --radius-2xl: 28px;
+  --border-light: rgba(60, 60, 67, 0.08);
+  --border-default: rgba(60, 60, 67, 0.12);
+  --border-strong: rgba(60, 60, 67, 0.18);
+  --border-accent: rgba(10, 132, 255, 0.24);
+  --border-hover: rgba(60, 60, 67, 0.24);
 
-  /* — Typography (Editorial Hierarchy) — */
-  --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
-  --font-display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', Georgia, serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Menlo', 'Consolas', 'Courier New', monospace;
+  --shadow-xs:
+    0 1px 2px rgba(17, 18, 22, 0.05), 0 0 0 0.5px rgba(255, 255, 255, 0.72);
+  --shadow-sm:
+    0 8px 20px rgba(17, 18, 22, 0.06), 0 1px 0 rgba(255, 255, 255, 0.6);
+  --shadow-md:
+    0 16px 34px rgba(17, 18, 22, 0.08), 0 2px 0 rgba(255, 255, 255, 0.55);
+  --shadow-lg:
+    0 22px 50px rgba(17, 18, 22, 0.1), 0 3px 0 rgba(255, 255, 255, 0.48);
+  --shadow-xl:
+    0 32px 72px rgba(17, 18, 22, 0.13), 0 4px 0 rgba(255, 255, 255, 0.42);
+  --shadow-overlay: 0 32px 76px rgba(17, 18, 22, 0.18);
+  --shadow-glow: 0 18px 40px rgba(10, 132, 255, 0.16);
 
-  /* — Transitions (Fluid Motion) — */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-smooth: cubic-bezier(0.45, 0, 0.15, 1);
-  --duration-instant: 100ms;
-  --duration-fast: 180ms;
-  --duration-normal: 280ms;
-  --duration-slow: 420ms;
-  --duration-slower: 600ms;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-2xl: 30px;
 
-  /* — Spacing Scale — */
+  --font-sans:
+    'SF Pro Text', 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display:
+    'SF Pro Display', 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'New York', 'Source Han Serif SC', 'Songti SC', Georgia, serif;
+  --font-mono:
+    'SF Mono', 'JetBrains Mono', 'Menlo', 'Consolas', 'Courier New', monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.24, 1.12);
+  --ease-smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-instant: 90ms;
+  --duration-fast: 160ms;
+  --duration-normal: 240ms;
+  --duration-slow: 360ms;
+  --duration-slower: 520ms;
+
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
@@ -110,8 +117,15 @@
 }
 
 *::selection {
-  background-color: var(--lemon-200);
+  background-color: rgba(10, 132, 255, 0.18);
   color: var(--ink-900);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
 }
 
 body {
@@ -121,23 +135,15 @@ body {
   text-rendering: optimizeLegibility;
   overflow: hidden;
   color: var(--ink-800);
-  background: linear-gradient(135deg, #fafaf8 0%, #ffffff 100%);
-  font-size: 14.5px;
+  background: linear-gradient(180deg, #f6f7fb 0%, #eef1f6 100%);
+  font-size: 14px;
   line-height: 1.6;
-  letter-spacing: -0.012em;
-  font-feature-settings: 'kern' 1, 'liga' 1;
+  letter-spacing: -0.014em;
 }
 
-#root {
-  width: 100%;
-  height: 100vh;
-  overflow: hidden;
-}
-
-/* Scrollbar styling (Refined) */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
 }
 
 ::-webkit-scrollbar-track {
@@ -145,39 +151,34 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--ink-300) 0%, var(--ink-400) 100%);
-  border-radius: 4px;
+  background: rgba(60, 60, 67, 0.18);
+  border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--ink-400) 0%, var(--ink-500) 100%);
+  background: rgba(60, 60, 67, 0.28);
   background-clip: padding-box;
 }
 
-/* Focus ring utility (Enhanced) */
 :focus-visible {
-  outline: 2px solid var(--lemon-500);
+  outline: 2px solid rgba(10, 132, 255, 0.65);
   outline-offset: 3px;
   border-radius: var(--radius-sm);
 }
 
-/* Smooth transitions for interactive elements */
 button,
 input,
 select,
 textarea {
-  font-family: inherit;
+  font: inherit;
 }
 
 button {
   cursor: pointer;
 }
 
-/* ============================================
-   Accessibility: Reduced Motion Support
-   ============================================ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -187,4 +188,30 @@ button {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Focus-first dark workspace overrides */
+:root {
+  color-scheme: dark;
+  --surface-primary: #171a21;
+  --surface-secondary: #1d2029;
+  --surface-tertiary: #242834;
+  --surface-sidebar: #171a21;
+  --surface-elevated: #20242e;
+  --surface-floating: rgba(32, 36, 46, 0.94);
+  --surface-muted: rgba(235, 238, 255, 0.08);
+  --ink-900: #f0f1f5;
+  --ink-800: #dde0e8;
+  --ink-700: #c2c6d2;
+  --ink-600: #a8adbd;
+  --ink-500: #8d93a4;
+  --border-light: rgba(235, 238, 255, 0.07);
+  --border-default: rgba(235, 238, 255, 0.11);
+  --border-strong: rgba(235, 238, 255, 0.18);
+  --ai-600: #858aff;
+}
+
+body {
+  background: #121419;
+  color: var(--ink-800);
 }

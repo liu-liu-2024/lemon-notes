@@ -180,10 +180,42 @@ const noteService = {
 const attachmentService = {
   create(noteId, attachment) {
     const attachments = this.getAll();
+    const noteAttachments = attachments.filter(
+      (item) => String(item.note_id) === String(noteId)
+    );
+    const hasExplicitOrder = noteAttachments.some(
+      (item) =>
+        item.sort_order !== null &&
+        item.sort_order !== undefined &&
+        item.sort_order !== '' &&
+        Number.isFinite(Number(item.sort_order))
+    );
+    const legacyOrdered = [...noteAttachments].sort(
+      (a, b) => new Date(b.created_at) - new Date(a.created_at)
+    );
+    if (!hasExplicitOrder) {
+      legacyOrdered.forEach((item, index) => {
+        const existing = attachments.find((entry) => entry.id === item.id);
+        if (existing) existing.sort_order = index;
+      });
+    }
+    const explicitOrders = noteAttachments
+      .filter(
+        (item) =>
+          item.sort_order !== null &&
+          item.sort_order !== undefined &&
+          item.sort_order !== '' &&
+          Number.isFinite(Number(item.sort_order))
+      )
+      .map((item) => Number(item.sort_order));
+    const nextSortOrder = explicitOrders.length
+      ? Math.max(...explicitOrders) + 1
+      : legacyOrdered.length;
     const newAttachment = {
       id: Date.now(),
       note_id: noteId,
       ...attachment,
+      sort_order: attachment.sort_order ?? nextSortOrder,
       created_at: new Date().toISOString(),
     };
     attachments.push(newAttachment);
@@ -197,7 +229,36 @@ const attachmentService = {
 
   getByNoteId(noteId) {
     const attachments = this.getAll();
-    return attachments.filter((a) => a.note_id === noteId);
+    const noteAttachments = attachments.filter(
+      (attachment) => String(attachment.note_id) === String(noteId)
+    );
+    const hasExplicitOrder = noteAttachments.some(
+      (attachment) =>
+        attachment.sort_order !== null &&
+        attachment.sort_order !== undefined &&
+        attachment.sort_order !== '' &&
+        Number.isFinite(Number(attachment.sort_order))
+    );
+    return noteAttachments.sort((a, b) => {
+      if (hasExplicitOrder) {
+        const leftOrder =
+          a.sort_order !== null &&
+          a.sort_order !== undefined &&
+          a.sort_order !== '' &&
+          Number.isFinite(Number(a.sort_order))
+          ? Number(a.sort_order)
+          : Number.MAX_SAFE_INTEGER;
+        const rightOrder =
+          b.sort_order !== null &&
+          b.sort_order !== undefined &&
+          b.sort_order !== '' &&
+          Number.isFinite(Number(b.sort_order))
+          ? Number(b.sort_order)
+          : Number.MAX_SAFE_INTEGER;
+        return leftOrder - rightOrder;
+      }
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
   },
 
   update(id, updates) {

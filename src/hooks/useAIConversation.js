@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { aiModelService, apiKeyService, aiConversationService } from '../services/dataService';
+import { scrollConversationToEnd } from '../utils/conversationScroll';
+import { formatAttachmentReferenceLabel } from '../utils/attachmentReferences';
 
 /**
  * 共享 AI 对话逻辑 Hook
@@ -45,32 +47,11 @@ export function useAIConversation({
   const [selectedAttachments, setSelectedAttachments] = useState([]);
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   const [showAttachmentImageList, setShowAttachmentImageList] = useState(false);
-  const [showModelSelector, setShowModelSelector] = useState(false);
 
   const messagesEndRef = useRef(null);
   const selectedModelIdRef = useRef(initialModel?.id || null);
   const modelsRef = useRef([]);
   const referenceImageInputRef = useRef(null);
-  const modelSelectorRef = useRef(null);
-
-  // 点击外部关闭模型选择器
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        modelSelectorRef.current &&
-        !modelSelectorRef.current.contains(event.target)
-      ) {
-        setShowModelSelector(false);
-      }
-    };
-
-    if (showModelSelector) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
-      };
-    }
-  }, [showModelSelector]);
 
   // 切换笔记时：恢复该笔记的对话历史和上次使用的模型
   useEffect(() => {
@@ -134,7 +115,7 @@ export function useAIConversation({
 
   // 消息变化时滚动到底部
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollConversationToEnd(messagesEndRef.current);
   }, [messages]);
 
   // ── 模型加载 ──────────────────────────────────────────────
@@ -237,7 +218,10 @@ export function useAIConversation({
   const saveConversation = useCallback(
     (msgs, modelId) => {
       if (!currentNoteId) return;
-      const stripped = msgs.map(({ sentImages: _si, ...msg }) => msg);
+      const stripped = msgs.map(({ sentImages: _si, displayContent, ...msg }) => ({
+        ...msg,
+        content: displayContent ?? msg.content,
+      }));
       aiConversationService.save(currentNoteId, {
         modelId: modelId ?? selectedModelIdRef.current,
         messages: stripped,
@@ -281,6 +265,10 @@ export function useAIConversation({
               !referenceImageIds.includes(a.id)
           );
           if (selected.length > 0) {
+            const attachmentRefs = selected.map((a) => ({
+              id: a.id,
+              label: formatAttachmentReferenceLabel(attachments || selected, a),
+            }));
             const contents = await Promise.all(
               selected.map((att) => readAttachmentContent(att))
             );
@@ -288,7 +276,8 @@ export function useAIConversation({
               role: 'user',
               content: `=== 附件内容 ===\n${contents.join('\n\n')}\n\n${text.trim()}`,
               displayContent: text.trim(),
-              attachmentNames: selected.map((a) => a.file_name),
+              attachmentNames: attachmentRefs.map((ref) => ref.label),
+              attachmentRefs,
               ...(sentImagesSnapshot && { sentImages: sentImagesSnapshot }),
             };
           }
@@ -381,6 +370,10 @@ export function useAIConversation({
               !referenceImageIds.includes(a.id)
           );
           if (selected.length > 0) {
+            const attachmentRefs = selected.map((a) => ({
+              id: a.id,
+              label: formatAttachmentReferenceLabel(attachments || selected, a),
+            }));
             const contents = await Promise.all(
               selected.map((att) => readAttachmentContent(att))
             );
@@ -388,7 +381,8 @@ export function useAIConversation({
               role: 'user',
               content: `=== 附件内容 ===\n${contents.join('\n\n')}\n\n${inputContent}`,
               displayContent: inputContent,
-              attachmentNames: selected.map((a) => a.file_name),
+              attachmentNames: attachmentRefs.map((ref) => ref.label),
+              attachmentRefs,
               ...(sentImagesSnapshot && { sentImages: sentImagesSnapshot }),
             };
             setMessages([...prevMessages, userMessage]);
@@ -490,24 +484,6 @@ export function useAIConversation({
     }
   };
 
-  // ── 清空对话 ─────────────────────────────────────────────────
-  const handleClearChat = () => {
-    if (window.confirm('确定要清空对话历史吗？')) {
-      setMessages([]);
-      setErrorMsg(null);
-      setLastFailedText(null);
-      saveConversation([]);
-    }
-  };
-
-  // ── 模型切换 ─────────────────────────────────────────────────
-  const handleModelChange = (model) => {
-    setSelectedModel(model);
-    selectedModelIdRef.current = model?.id || null;
-    setShowModelSelector(false);
-    saveConversation(messages, model?.id);
-  };
-
   // ── 附件选中切换 ──────────────────────────────────────────────
   // 接受完整 attachment 对象；图片文件 → 参考图（所有模型），其余 → 文本附件上下文
   const handleAttachmentToggle = async (attachment) => {
@@ -587,17 +563,14 @@ export function useAIConversation({
     selectedAttachments,
     isLoadingAttachments,
     showAttachmentImageList,
-    showModelSelector,
     lastFailedText,
     // Refs
     messagesEndRef,
     referenceImageInputRef,
-    modelSelectorRef,
     // Setters
     setInputText,
     setUseNoteContext,
     setShowAttachmentImageList,
-    setShowModelSelector,
     setMessages,
     setErrorMsg,
     setLastFailedText,
@@ -607,8 +580,6 @@ export function useAIConversation({
     handleSend,
     handleContinueGenerate,
     handleRetry,
-    handleClearChat,
-    handleModelChange,
     handleAttachmentToggle,
     handleAttachmentRemove,
     handleReferenceImageAdd,

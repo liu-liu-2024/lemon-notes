@@ -19,6 +19,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
     fetchUrl: (params) => ipcRenderer.invoke('web:fetchUrl', params),
   },
 
+  bibliography: {
+    lookup: (params) => ipcRenderer.invoke('bibliography:lookup', params),
+    save: (params) => ipcRenderer.invoke('bibliography:save', params),
+    openScholar: (params) => ipcRenderer.invoke('bibliography:openScholar', params),
+  },
+
+  // 原生菜单栏 API
+  menu: {
+    onAction: (callback) => {
+      const listener = (event, action) => callback(action);
+      ipcRenderer.on('menu-action', listener);
+      return () => ipcRenderer.removeListener('menu-action', listener);
+    },
+    updateStatus: (status) => ipcRenderer.send('menu:update-status', status),
+  },
+
   // 附件文件操作 API
   attachment: {
     saveFile: (params) => ipcRenderer.invoke('attachment:saveFile', params),

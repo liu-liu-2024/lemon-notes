@@ -1,6 +1,7 @@
 const {
   app,
   BrowserWindow,
+  Menu,
   ipcMain,
   shell,
   dialog,
@@ -14,6 +15,8 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { execFile } = require('child_process');
 const { generateText } = require('./src/services/aiService.cjs');
+const { lookupBibliography } = require('./src/services/bibliographyLookup.cjs');
+const { acquireSingleInstanceLock } = require('./src/utils/singleInstance.cjs');
 
 // Electron Store 数据服务
 const {
@@ -43,6 +46,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow;
+const hasSingleInstanceLock = acquireSingleInstanceLock(app, () => mainWindow);
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -104,24 +108,119 @@ function createWindow() {
   });
 }
 
+function buildAppMenu(statusLabel) {
+  const sendAction = (action) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('menu-action', action);
+    }
+  };
+
+  const template = [
+    {
+      label: 'File',
+      submenu: [{ role: 'quit' }],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      label: 'AI 对话',
+      click: () => sendAction('open-ai'),
+    },
+    {
+      label: '网页抓取',
+      click: () => sendAction('open-web-crawl'),
+    },
+    {
+      label: 'AI 模型',
+      click: () => sendAction('open-model-manager'),
+    },
+    {
+      label: statusLabel,
+      enabled: false,
+    },
+    {
+      label: 'Window',
+      submenu: [{ role: 'minimize' }, { role: 'close' }],
+    },
+    {
+      label: 'Help',
+      submenu: [
+        {
+          label: 'About',
+          click: () => {
+            dialog.showMessageBox(mainWindow, {
+              type: 'info',
+              title: '关于柠檬',
+              message: '柠檬',
+              detail: `版本 ${app.getVersion()}`,
+            });
+          },
+        },
+      ],
+    },
+  ];
+
+  return Menu.buildFromTemplate(template);
+}
+
 app.whenReady().then(() => {
+  if (!hasSingleInstanceLock) return;
   // 注册 lemon:// 协议，用于从 userData/attachments 目录提供文件
   protocol.handle('lemon', (request) => {
     const url = new URL(request.url);
-    // URL 格式：lemon://img/{noteId}/{fileName}
     const parts = url.pathname.split('/').filter(Boolean);
     const noteId = parts[0] ? decodeURIComponent(parts[0]) : '';
     const fileName = parts[1] ? decodeURIComponent(parts[1]) : '';
+    if (
+      !['img', 'attachment'].includes(url.hostname) ||
+      !/^\d+$/.test(noteId) ||
+      !fileName ||
+      path.basename(fileName) !== fileName
+    ) {
+      return new Response('Not found', { status: 404 });
+    }
     const filePath = path.join(
       app.getPath('userData'),
       'attachments',
       noteId,
       fileName
     );
+    if (!fs.existsSync(filePath)) {
+      return new Response('Not found', { status: 404 });
+    }
     return net.fetch(pathToFileURL(filePath).toString());
   });
 
   createWindow();
+  Menu.setApplicationMenu(buildAppMenu('0 个主题'));
+
+  ipcMain.on('menu:update-status', (event, status) => {
+    Menu.setApplicationMenu(buildAppMenu(status));
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -329,7 +428,7 @@ ipcMain.handle('attachment:extractPdfText', async (event, { filePath }) => {
     // Write Python script to a temp file to avoid shell escaping issues
     const tmpDir = app.getPath('temp');
     const scriptPath = path.join(tmpDir, 'lemon_pdf_extract.py');
-    const scriptContent = `import sys, json, os, io
+    const scriptContent = `import sys, json, os, io, re
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
@@ -346,14 +445,37 @@ try:
 
     reader = PdfReader(pdf_path)
     pages = []
+    metadata = reader.metadata or {}
+    metadata_title = str(metadata.get('/Title') or '').strip()
+    visual_title = ''
     for i, page in enumerate(reader.pages):
         try:
-            text = page.extract_text() or ''
+            if i == 0:
+                spans = []
+                def collect_span(fragment, _cm, tm, _font, font_size):
+                    cleaned = ' '.join(str(fragment or '').split())
+                    if cleaned:
+                        spans.append({"text": cleaned, "size": float(font_size or 0), "y": float(tm[5] if tm else 0)})
+                try:
+                    text = page.extract_text(visitor_text=collect_span) or ''
+                except TypeError:
+                    text = page.extract_text() or ''
+                page_height = float(page.mediabox.height or 0)
+                abstract_index = next((index for index, span in enumerate(spans) if re.match(r'^(?:abstract|摘\\s*要)(?:\\s*[—-])?', span["text"], re.I)), len(spans))
+                front_matter_spans = spans[:abstract_index]
+                title_spans = [span for span in front_matter_spans if len(span["text"]) >= 3 and span["y"] >= page_height * 0.68]
+                if title_spans:
+                    max_size = max(span["size"] for span in title_spans)
+                    fragments = [span["text"] for span in title_spans if span["size"] >= max_size * 0.9]
+                    visual_title = ' '.join(fragments).strip()
+                    visual_title = re.sub(r'(?<=[\\u4e00-\\u9fff])\\s+(?=[\\u4e00-\\u9fff])', '', visual_title)
+            else:
+                text = page.extract_text() or ''
         except Exception:
             text = ''
         if text.strip():
             pages.append({"page": i + 1, "text": text})
-    result = {"success": True, "pages": pages, "total_pages": len(reader.pages)}
+    result = {"success": True, "title": metadata_title or visual_title, "pages": pages, "total_pages": len(reader.pages)}
     print(json.dumps(result, ensure_ascii=False))
 except Exception as e:
     print(json.dumps({"success": False, "error": str(e)}, ensure_ascii=False))
@@ -675,6 +797,52 @@ ipcMain.handle('web:fetchUrl', async (event, { url }) => {
         finish({ success: false, error: `加载失败: ${err.message}` });
       });
   });
+});
+
+ipcMain.handle('bibliography:lookup', async (_event, { doi, title } = {}) => {
+  const controllers = [];
+  const requestJson = async (url) => {
+    const controller = new AbortController();
+    controllers.push(controller);
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'Lemon bibliography lookup' },
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+
+  try {
+    return await lookupBibliography({ doi, title }, requestJson);
+  } finally {
+    controllers.forEach((controller) => controller.abort());
+  }
+});
+
+ipcMain.handle('bibliography:save', async (_event, { content, defaultName } = {}) => {
+  try {
+    const safeName = String(defaultName || 'references.bib').replace(/[\\/:*?"<>|]/g, '_');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      defaultPath: path.join(app.getPath('downloads'), safeName.endsWith('.bib') ? safeName : `${safeName}.bib`),
+      filters: [{ name: 'BibTeX', extensions: ['bib'] }],
+    });
+    if (result.canceled || !result.filePath) return { success: false, error: 'canceled' };
+    fs.writeFileSync(result.filePath, String(content || ''), 'utf8');
+    return { success: true, savedPath: result.filePath };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('bibliography:openScholar', async (_event, { query } = {}) => {
+  const url = `https://scholar.google.com/scholar?q=${encodeURIComponent(String(query || ''))}`;
+  await shell.openExternal(url);
+  return { success: true };
 });
 
 // AI 生成相关 IPC

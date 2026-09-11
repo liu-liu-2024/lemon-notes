@@ -1,0 +1,330 @@
+.dockable-attachment-window {
+  display: flex;
+  flex-direction: column;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.dockable-attachment-window.floating {
+  transition: box-shadow 0.2s ease;
+}
+
+.dockable-attachment-window.floating:hover {
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+}
+
+.dockable-attachment-window.docked {
+  width: 100%;
+  height: auto;
+  min-height: 200px;
+  max-height: 400px;
+}
+
+.dockable-attachment-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: move;
+  user-select: none;
+}
+
+.dockable-attachment-window.docked .dockable-attachment-titlebar {
+  cursor: default;
+}
+
+.dockable-attachment-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.dockable-attachment-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.dockable-attachment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 14px;
+}
+
+.dockable-attachment-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.dockable-attachment-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.dockable-attachment-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.dockable-attachment-content::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.dockable-attachment-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.dockable-attachment-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.dockable-attachment-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 16px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 13px;
+  text-align: center;
+}
+
+.dockable-attachment-add-btn {
+  padding: 6px 12px;
+  background: rgba(74, 158, 255, 0.15);
+  border: 1px solid rgba(74, 158, 255, 0.3);
+  border-radius: 6px;
+  color: #4a9eff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dockable-attachment-add-btn:hover {
+  background: rgba(74, 158, 255, 0.25);
+  border-color: rgba(74, 158, 255, 0.5);
+}
+
+.dockable-attachment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dockable-attachment-item {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  transition: all 0.15s ease;
+}
+
+.dockable-attachment-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.dockable-attachment-item-main {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dockable-attachment-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.dockable-attachment-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dockable-attachment-name {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dockable-attachment-rename-input {
+  padding: 2px 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13px;
+  outline: none;
+}
+
+.dockable-attachment-rename-input:focus {
+  border-color: #4a9eff;
+}
+
+.dockable-attachment-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.dockable-attachment-ai-tag {
+  padding: 1px 6px;
+  background: rgba(138, 180, 248, 0.15);
+  border-radius: 3px;
+  color: #8ab4f8;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.dockable-attachment-actions {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  opacity: 1;
+  transition: opacity 0.15s ease;
+}
+
+.dockable-attachment-order {
+  width: 24px;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-columns: 22px;
+  align-items: center;
+  gap: 0;
+  padding-right: 2px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.dockable-attachment-order-number {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dockable-attachment-order-buttons {
+  display: grid;
+  grid-template-rows: 17px 17px;
+  gap: 1px;
+}
+
+.dockable-attachment-order-btn {
+  width: 22px;
+  height: 17px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #8ec5ff;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.dockable-attachment-order-btn:hover:not(:disabled) {
+  background: rgba(74, 158, 255, 0.32);
+  color: #ffffff;
+}
+
+.dockable-attachment-order-btn:disabled {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.28);
+  cursor: not-allowed;
+}
+
+.dockable-attachment-item:hover .dockable-attachment-actions {
+  opacity: 1;
+}
+
+.dockable-attachment-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dockable-attachment-action-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: scale(1.05);
+}
+
+.dockable-attachment-action-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.dockable-attachment-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.dockable-attachment-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  background: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.2) 100%
+  );
+  border-bottom-right-radius: 8px;
+}
+
+.dockable-attachment-resize-handle:hover {
+  background: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.3) 100%
+  );
+}
